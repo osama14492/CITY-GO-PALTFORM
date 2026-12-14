@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Lang = "ar" | "en" | "fr" | "de" | "ru" | "es" | "tr" | "zh" | "hi" | "ur";
 const languages: { code: Lang; label: string; native: string }[] = [
@@ -50,7 +50,8 @@ export default function Home() {
   const [active, setActive] = useState("all");
   const [search, setSearch] = useState("");
   const rtl = lang === "ar" || lang === "ur";
-  const t = (ar: string, en: string) => lang === "ar" ? ar : lang === "en" ? en : (translations[lang as Exclude<Lang, "ar" | "en">][en] || en);
+  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = rtl ? "rtl" : "ltr"; }, [lang, rtl]);
+  const t = (ar: string, en: string) => lang === "ar" ? ar : lang === "en" ? en : (translations[lang as Exclude<Lang, "ar" | "en">][en] || translations[lang as Exclude<Lang, "ar" | "en">][ar] || en);
   const filtered = useMemo(() => services.filter((s) => {
     const matchesTab = active === "all" || s.id === active;
     const q = search.trim().toLowerCase();
