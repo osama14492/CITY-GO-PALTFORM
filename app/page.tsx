@@ -86,7 +86,7 @@ export default function Home() {
         </nav>
         <div className="top-actions">
           <label className="language-picker" aria-label={t("اختيار اللغة", "Select language")}><span aria-hidden="true">文</span><select value={lang} onChange={e => setLang(e.target.value as Lang)}>{languages.map(l => <option key={l.code} value={l.code}>{l.native} · {l.label}</option>)}</select></label>
-          <button className="login-btn" onClick={() => alert(t("تسجيل الدخول سيتاح عند ربط نظام الحسابات.", "Sign-in will be available after authentication is connected."))}>{t("دخول", "Sign in")}</button>
+          <a className="login-btn" href="/workspace">{t("مساحة المنصة", "Workspace")}</a>
         </div>
       </header>
 
