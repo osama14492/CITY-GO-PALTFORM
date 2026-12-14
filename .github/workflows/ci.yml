@@ -14,6 +14,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Generate Prisma client
+        run: npx prisma generate --schema backend/prisma/schema.prisma
       - name: Type check
         run: npm run typecheck
       - name: Validate database schema
