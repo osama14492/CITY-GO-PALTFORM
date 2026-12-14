@@ -153,9 +153,9 @@ export function calculateOrderTotalMinor(input: {
   quantity: number;
 }[]): bigint {
   return input.reduce((total, line) => {
-    if (line.unitPriceMinor < 0n || !Number.isSafeInteger(line.quantity) || line.quantity < 1) {
+    if (line.unitPriceMinor < BigInt(0) || !Number.isSafeInteger(line.quantity) || line.quantity < 1) {
       throw new RangeError("Invalid server-side order line.");
     }
     return total + line.unitPriceMinor * BigInt(line.quantity);
-  }, 0n);
+  }, BigInt(0));
 }
