@@ -1,0 +1,242 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus { PENDING ACTIVE SUSPENDED CLOSED }
+enum MerchantStatus { DRAFT UNDER_REVIEW ACTIVE PAUSED REJECTED }
+enum ProductStatus { DRAFT ACTIVE HIDDEN OUT_OF_STOCK }
+enum OrderStatus { PENDING_MERCHANT ACCEPTED PREPARING READY_FOR_PICKUP ASSIGNED PICKED_UP DELIVERED CANCELLED REJECTED }
+enum FulfillmentType { DELIVERY PICKUP }
+enum DriverStatus { OFFLINE AVAILABLE BUSY SUSPENDED }
+enum DeliveryTaskStatus { OFFERED ASSIGNED ACCEPTED PICKED_UP DELIVERED FAILED CANCELLED }
+enum LedgerEntryType { CAPTURE COMMISSION DELIVERY_FEE MERCHANT_PAYOUT DRIVER_PAYOUT REFUND ADJUSTMENT }
+
+model User {
+  id           String       @id @default(uuid()) @db.Uuid
+  email        String?      @unique
+  phone        String?      @unique
+  passwordHash String?
+  displayName  String
+  status       UserStatus   @default(PENDING)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  roles        UserRole[]
+  customer     CustomerProfile?
+  merchantMemberships MerchantMember[]
+  driver       DriverProfile?
+  addresses    Address[]
+  placedOrders Order[]      @relation("CustomerOrders")
+  auditEvents  AuditLog[]   @relation("AuditActor")
+}
+
+model Role {
+  id        String     @id @default(uuid()) @db.Uuid
+  code      String     @unique
+  name      String
+  users     UserRole[]
+}
+
+model UserRole {
+  userId String @db.Uuid
+  roleId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  @@id([userId, roleId])
+}
+
+model CustomerProfile {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Merchant {
+  id          String         @id @default(uuid()) @db.Uuid
+  legalName   String
+  displayName String
+  slug        String         @unique
+  status      MerchantStatus @default(DRAFT)
+  phone       String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  members     MerchantMember[]
+  products    Product[]
+  orders      Order[]
+}
+
+model MerchantMember {
+  merchantId String   @db.Uuid
+  userId     String   @db.Uuid
+  memberRole String
+  createdAt  DateTime @default(now())
+  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([merchantId, userId])
+}
+
+model Address {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  label        String?
+  recipient    String
+  phone        String
+  addressLine  String
+  area         String
+  city         String   @default("Hurghada")
+  instructions String?
+  latitude     Decimal? @db.Decimal(9, 6)
+  longitude    Decimal? @db.Decimal(9, 6)
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders       Order[]
+}
+
+model Category {
+  id        String    @id @default(uuid()) @db.Uuid
+  nameAr    String
+  nameEn    String
+  sortOrder Int       @default(0)
+  products  Product[]
+}
+
+model Product {
+  id          String        @id @default(uuid()) @db.Uuid
+  merchantId  String        @db.Uuid
+  categoryId  String?       @db.Uuid
+  nameAr      String
+  nameEn      String
+  description String?
+  priceMinor  BigInt
+  currency    String        @default("EGP") @db.VarChar(3)
+  status      ProductStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  merchant    Merchant      @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  category    Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  orderItems  OrderItem[]
+  @@index([merchantId, status])
+}
+
+model ServiceArea {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  city      String   @default("Hurghada")
+  isActive  Boolean  @default(false)
+  boundary  Json?
+  createdAt DateTime @default(now())
+  orders    Order[]
+}
+
+model Order {
+  id                 String          @id @default(uuid()) @db.Uuid
+  publicCode         String          @unique
+  customerId         String          @db.Uuid
+  merchantId         String          @db.Uuid
+  addressId          String?         @db.Uuid
+  serviceAreaId      String?         @db.Uuid
+  status             OrderStatus     @default(PENDING_MERCHANT)
+  fulfillmentType    FulfillmentType @default(DELIVERY)
+  currency           String          @default("EGP") @db.VarChar(3)
+  subtotalMinor      BigInt
+  deliveryFeeMinor   BigInt          @default(0)
+  discountMinor      BigInt          @default(0)
+  totalMinor         BigInt
+  customerNote       String?
+  idempotencyKey     String          @unique
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  customer           User            @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+  merchant           Merchant        @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  address            Address?        @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  serviceArea        ServiceArea?    @relation(fields: [serviceAreaId], references: [id], onDelete: SetNull)
+  items              OrderItem[]
+  history            OrderStatusHistory[]
+  deliveryTask       DeliveryTask?
+  @@index([merchantId, status, createdAt])
+  @@index([customerId, createdAt])
+}
+
+model OrderItem {
+  id                String  @id @default(uuid()) @db.Uuid
+  orderId           String  @db.Uuid
+  productId         String? @db.Uuid
+  productName      String
+  quantity          Int
+  unitPriceMinor    BigInt
+  lineTotalMinor    BigInt
+  order             Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  product           Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+}
+
+model OrderStatusHistory {
+  id          String      @id @default(uuid()) @db.Uuid
+  orderId     String      @db.Uuid
+  fromStatus  OrderStatus?
+  toStatus    OrderStatus
+  changedById String?     @db.Uuid
+  note        String?
+  createdAt   DateTime    @default(now())
+  order       Order       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  @@index([orderId, createdAt])
+}
+
+model DriverProfile {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @unique @db.Uuid
+  status    DriverStatus @default(OFFLINE)
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks     DeliveryTask[]
+}
+
+model DeliveryTask {
+  id         String            @id @default(uuid()) @db.Uuid
+  orderId    String            @unique @db.Uuid
+  driverId   String?           @db.Uuid
+  status     DeliveryTaskStatus @default(OFFERED)
+  assignedAt DateTime?
+  pickedAt   DateTime?
+  deliveredAt DateTime?
+  order      Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  driver     DriverProfile?    @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  @@index([driverId, status])
+}
+
+model LedgerAccount {
+  id        String        @id @default(uuid()) @db.Uuid
+  ownerType String
+  ownerId   String        @db.Uuid
+  currency  String        @db.VarChar(3)
+  entries   LedgerEntry[]
+  @@unique([ownerType, ownerId, currency])
+}
+
+model LedgerEntry {
+  id          String          @id @default(uuid()) @db.Uuid
+  accountId   String          @db.Uuid
+  orderId     String?         @db.Uuid
+  type        LedgerEntryType
+  amountMinor BigInt
+  reference   String          @unique
+  createdAt   DateTime        @default(now())
+  account     LedgerAccount   @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  @@index([accountId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  @@index([entityType, entityId, createdAt])
+}
