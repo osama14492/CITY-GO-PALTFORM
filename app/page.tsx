@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 
 type Lang = "ar" | "en" | "fr" | "de" | "ru" | "es" | "tr" | "zh" | "hi" | "ur";
 const languages: { code: Lang; label: string; native: string }[] = [
@@ -76,8 +77,7 @@ export default function Home() {
     <main className="site" dir={rtl ? "rtl" : "ltr"}>
       <header className="topbar">
         <a className="brand" href="#" aria-label="CITY GO home">
-          <span className="brand-mark"><span /></span>
-          <span className="brand-copy"><b>CITY GO</b><small>YOUR CITY. ONE APP.</small></span>
+          <Image className="brand-logo" src="/city-go-logo.png" width={88} height={88} alt="CITY GO — YOUR CITY. ONE APP." priority unoptimized />
         </a>
         <nav className="top-links">
           <a href="#services">{t("الخدمات", "Services")}</a>
@@ -103,7 +103,7 @@ export default function Home() {
         </div>
         <div className="hero-art" aria-label="CITY GO service overview">
           <div className="orbit orbit-one" /><div className="orbit orbit-two" />
-          <div className="center-card"><div className="pin">⌖</div><strong>CITY GO</strong><small>YOUR CITY. ONE APP.</small></div>
+          <div className="center-card"><Image className="hero-logo" src="/city-go-logo.png" width={240} height={240} alt="CITY GO — YOUR CITY. ONE APP." priority unoptimized /></div>
           <div className="float-card fc-food"><span>🍽️</span><b>{t("طعامك", "Food")}</b></div>
           <div className="float-card fc-shop"><span>🛍️</span><b>{t("تسوق", "Shopping")}</b></div>
           <div className="float-card fc-ride"><span>🚗</span><b>{t("تنقل", "Rides")}</b></div>
@@ -142,7 +142,7 @@ export default function Home() {
       </section>
 
       <section className="join-strip" id="about"><div><span className="eyebrow">{t("نبني تجربة أفضل للمدينة", "BUILDING A BETTER CITY EXPERIENCE")}</span><h2>{t("مكان واحد يربط", "One place that connects")} <em>{t("المدينة كلها.", "your whole city.")}</em></h2></div><span className="join-mark">CITY<br />GO<span>✳</span></span></section>
-      <footer><a className="brand footer-brand" href="#"><span className="brand-mark"><span /></span><span className="brand-copy"><b>CITY GO</b><small>YOUR CITY. ONE APP.</small></span></a><p>© {new Date().getFullYear()} CITY GO. {t("جميع الحقوق محفوظة.", "All rights reserved.")}</p><span>{t("الغردقة، مصر", "Hurghada, Egypt")}</span></footer>
+      <footer><a className="brand footer-brand" href="#" aria-label="CITY GO home"><Image className="footer-logo" src="/city-go-logo.png" width={76} height={76} alt="CITY GO — YOUR CITY. ONE APP." unoptimized /></a><p>© {new Date().getFullYear()} CITY GO. {t("جميع الحقوق محفوظة.", "All rights reserved.")}</p><span>{t("الغردقة، مصر", "Hurghada, Egypt")}</span></footer>
       <div className="prototype-note">{t("نسخة تصميم أولية — لا تستقبل طلبات أو مدفوعات فعلية", "Early UI prototype — no live orders or payments")}</div>
     </main>
   );
