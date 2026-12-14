@@ -36,6 +36,19 @@ ur: {
 "Services":"خدمات","How it works":"طریقۂ کار","About":"تعارف","Sign in":"لاگ اِن","MADE FOR YOUR CITY":"آپ کے شہر کے لیے","Your city,":"آپ کا شہر،","all in one app.":"ایک ہی ایپ میں۔","Food, daily essentials, local stores and useful services — one simple experience for the whole city.":"کھانا، روزمرہ ضروریات، مقامی دکانیں اور مفید خدمات — سب ایک آسان ایپ میں۔","Explore services":"خدمات دیکھیں","Learn more":"مزید جانیں","Launching from Hurghada, Red Sea":"آغاز: ہُرغادہ، بحیرہ احمر","DISCOVER CITY GO":"CITY GO دریافت کریں","Your city services,":"آپ کے شہر کی خدمات،","made easier.":"اب مزید آسان۔","Choose a service and get started. More city services are on the way.":"سروس منتخب کریں اور شروع کریں۔ مزید خدمات جلد آرہی ہیں۔","All services":"تمام خدمات","Search services...":"خدمات تلاش کریں...","Explore service":"سروس دیکھیں","No matching services found.":"کوئی متعلقہ سروس نہیں ملی۔","SIMPLE BY DESIGN":"سادہ اور آسان","Everything starts":"ہر چیز شروع ہوتی ہے","with one step.":"ایک قدم سے۔","Choose a service":"سروس منتخب کریں","Pick the service you need from CITY GO.":"CITY GO سے اپنی مطلوبہ سروس منتخب کریں۔","Explore your options":"اختیارات دیکھیں","Browse available places and products.":"دستیاب مقامات اور مصنوعات دیکھیں۔","Stay in the loop":"اپنی درخواست دیکھیں","Keep track of details and updates in one place.":"تمام تفصیلات اور اپ ڈیٹس ایک جگہ دیکھیں۔","BUILDING A BETTER CITY EXPERIENCE":"بہتر شہری تجربہ","One place that connects":"ایک جگہ جو جوڑتی ہے","your whole city.":"آپ کے پورے شہر کو۔","All rights reserved.":"جملہ حقوق محفوظ ہیں۔","Hurghada, Egypt":"ہُرغادہ، مصر","Early UI prototype — no live orders or payments":"ابتدائی نمونہ — حقیقی آرڈرز یا ادائیگیاں نہیں"
 }
 };
+const serviceTranslations: Record<Lang, Record<string, string>> = {
+  ar: { food:"مطاعم وكافيهات",mart:"سوبر ماركت",shop:"تسوق محلي",express:"توصيل طرود",ride:"حجز رحلة",plus:"مكافآت وخصومات",food_desc:"اطلب من مطاعم وكافيهات مدينتك",mart_desc:"احتياجاتك اليومية بسهولة",shop_desc:"اكتشف متاجر المدينة",express_desc:"إرسال المستندات والطرود",ride_desc:"احجز رحلتك داخل المدينة",plus_desc:"عروض ونقاط ومزايا للأعضاء",Popular:"الأكثر طلباً",Everyday:"احتياجات يومية",Explore:"اكتشف", "Coming soon":"قريباً",Rewards:"مكافآت" },
+  en: { food:"CITY FOOD",mart:"CITY MART",shop:"CITY SHOP",express:"CITY EXPRESS",ride:"CITY RIDE",plus:"CITY PLUS",food_desc:"Meals from places around you",mart_desc:"Daily needs, delivered",shop_desc:"Discover local stores",express_desc:"Send a parcel across town",ride_desc:"Plan a city ride",plus_desc:"Member perks and rewards",Popular:"Popular",Everyday:"Everyday",Explore:"Explore","Coming soon":"Coming soon",Rewards:"Rewards" },
+  fr: { food:"CITY FOOD",mart:"CITY MART",shop:"CITY SHOP",express:"CITY EXPRESS",ride:"CITY RIDE",plus:"CITY PLUS",food_desc:"Des repas près de chez vous",mart_desc:"Vos besoins quotidiens livrés",shop_desc:"Découvrez les commerces locaux",express_desc:"Envoyez un colis en ville",ride_desc:"Réservez un trajet en ville",plus_desc:"Avantages et récompenses membres",Popular:"Populaire",Everyday:"Quotidien",Explore:"Découvrir","Coming soon":"Bientôt",Rewards:"Récompenses" },
+  de: { food:"CITY FOOD",mart:"CITY MART",shop:"CITY SHOP",express:"CITY EXPRESS",ride:"CITY RIDE",plus:"CITY PLUS",food_desc:"Essen von Anbietern in Ihrer Nähe",mart_desc:"Alltagsbedarf bequem geliefert",shop_desc:"Lokale Geschäfte entdecken",express_desc:"Pakete in der Stadt versenden",ride_desc:"Fahrten in der Stadt planen",plus_desc:"Vorteile und Prämien für Mitglieder",Popular:"Beliebt",Everyday:"Täglich",Explore:"Entdecken","Coming soon":"Demnächst",Rewards:"Prämien" },
+  ru: { food:"CITY FOOD",mart:"CITY MART",shop:"CITY SHOP",express:"CITY EXPRESS",ride:"CITY RIDE",plus:"CITY PLUS",food_desc:"Еда из заведений рядом с вами",mart_desc:"Доставка товаров на каждый день",shop_desc:"Откройте местные магазины",express_desc:"Отправка посылок по городу",ride_desc:"Поездки по городу",plus_desc:"Привилегии и бонусы участникам",Popular:"Популярное",Everyday:"На каждый день",Explore:"Открыть","Coming soon":"Скоро",Rewards:"Бонусы" },
+  es: { food:"CITY FOOD",mart:"CITY MART",shop:"CITY SHOP",express:"CITY EXPRESS",ride:"CITY RIDE",plus:"CITY PLUS",food_desc:"Comida de locales cercanos",mart_desc:"Productos diarios a domicilio",shop_desc:"Descubre tiendas locales",express_desc:"Envía paquetes por la ciudad",ride_desc:"Organiza viajes por la ciudad",plus_desc:"Ventajas y recompensas para miembros",Popular:"Popular",Everyday:"Diario",Explore:"Descubrir","Coming soon":"Próximamente",Rewards:"Recompensas" },
+  tr: { food:"CITY FOOD",mart:"CITY MART",shop:"CITY SHOP",express:"CITY EXPRESS",ride:"CITY RIDE",plus:"CITY PLUS",food_desc:"Yakınınızdaki işletmelerden yemek",mart_desc:"Günlük ihtiyaçlar kapınızda",shop_desc:"Yerel mağazaları keşfedin",express_desc:"Şehir içinde paket gönderin",ride_desc:"Şehir içi yolculuk planlayın",plus_desc:"Üyelere özel avantajlar ve ödüller",Popular:"Popüler",Everyday:"Günlük",Explore:"Keşfet","Coming soon":"Yakında",Rewards:"Ödüller" },
+  zh: { food:"CITY FOOD",mart:"CITY MART",shop:"CITY SHOP",express:"CITY EXPRESS",ride:"CITY RIDE",plus:"CITY PLUS",food_desc:"附近商家的美食",mart_desc:"日常用品送货上门",shop_desc:"发现本地商店",express_desc:"在城市内寄送包裹",ride_desc:"安排城市出行",plus_desc:"会员专属福利与奖励",Popular:"热门",Everyday:"日常",Explore:"探索","Coming soon":"即将推出",Rewards:"奖励" },
+  hi: { food:"CITY FOOD",mart:"CITY MART",shop:"CITY SHOP",express:"CITY EXPRESS",ride:"CITY RIDE",plus:"CITY PLUS",food_desc:"आपके आसपास के भोजनालयों से खाना",mart_desc:"रोज़मर्रा की ज़रूरतें घर तक",shop_desc:"स्थानीय दुकानें देखें",express_desc:"शहर में पार्सल भेजें",ride_desc:"शहर की यात्रा तय करें",plus_desc:"सदस्यों के लिए लाभ और पुरस्कार",Popular:"लोकप्रिय",Everyday:"रोज़ाना",Explore:"देखें","Coming soon":"जल्द आ रहा है",Rewards:"पुरस्कार" },
+  ur: { food:"CITY FOOD",mart:"CITY MART",shop:"CITY SHOP",express:"CITY EXPRESS",ride:"CITY RIDE",plus:"CITY PLUS",food_desc:"قریبی مقامات سے کھانا",mart_desc:"روزمرہ کی ضروریات گھر پر",shop_desc:"مقامی دکانیں دریافت کریں",express_desc:"شہر میں پارسل بھیجیں",ride_desc:"شہر کے اندر سفر طے کریں",plus_desc:"ممبرز کے لیے فوائد اور انعامات",Popular:"مقبول",Everyday:"روزمرہ",Explore:"دریافت کریں","Coming soon":"جلد آرہا ہے",Rewards:"انعامات" }
+};
+
 const services = [
   { id: "food", icon: "🍽️", en: "CITY FOOD", ar: "مطاعم وكافيهات", descEn: "Meals from places around you", descAr: "اطلب من مطاعم وكافيهات مدينتك", tag: "Popular" },
   { id: "mart", icon: "🛒", en: "CITY MART", ar: "سوبر ماركت", descEn: "Daily needs, delivered", descAr: "احتياجاتك اليومية بسهولة", tag: "Everyday" },
@@ -50,12 +63,13 @@ export default function Home() {
   const [active, setActive] = useState("all");
   const [search, setSearch] = useState("");
   const rtl = lang === "ar" || lang === "ur";
+  const serviceText = (key: string) => serviceTranslations[lang][key] || key;
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = rtl ? "rtl" : "ltr"; }, [lang, rtl]);
   const t = (ar: string, en: string) => lang === "ar" ? ar : lang === "en" ? en : (translations[lang as Exclude<Lang, "ar" | "en">][en] || translations[lang as Exclude<Lang, "ar" | "en">][ar] || en);
   const filtered = useMemo(() => services.filter((s) => {
     const matchesTab = active === "all" || s.id === active;
     const q = search.trim().toLowerCase();
-    return matchesTab && (!q || s.en.toLowerCase().includes(q) || s.ar.includes(q) || s.descAr.includes(q) || s.descEn.toLowerCase().includes(q));
+    return matchesTab && (!q || s.en.toLowerCase().includes(q) || s.ar.includes(q) || s.descAr.includes(q) || s.descEn.toLowerCase().includes(q) || serviceText(s.id).toLowerCase().includes(q) || serviceText(s.id + "_desc").toLowerCase().includes(q));
   }), [active, search]);
 
   return (
@@ -71,7 +85,7 @@ export default function Home() {
           <a href="#about">{t("عن المنصة", "About")}</a>
         </nav>
         <div className="top-actions">
-          <label className="language-picker" aria-label="Select language"><span aria-hidden="true">文</span><select value={lang} onChange={e => setLang(e.target.value as Lang)}>{languages.map(l => <option key={l.code} value={l.code}>{l.native} · {l.label}</option>)}</select></label>
+          <label className="language-picker" aria-label={t("اختيار اللغة", "Select language")}><span aria-hidden="true">文</span><select value={lang} onChange={e => setLang(e.target.value as Lang)}>{languages.map(l => <option key={l.code} value={l.code}>{l.native} · {l.label}</option>)}</select></label>
           <button className="login-btn" onClick={() => alert(t("تسجيل الدخول سيتاح عند ربط نظام الحسابات.", "Sign-in will be available after authentication is connected."))}>{t("دخول", "Sign in")}</button>
         </div>
       </header>
@@ -105,13 +119,13 @@ export default function Home() {
         </div>
         <div className="filters">
           <button className={active === "all" ? "filter active" : "filter"} onClick={() => setActive("all")}>{t("الكل", "All services")}</button>
-          {services.map(s => <button key={s.id} className={active === s.id ? "filter active" : "filter"} onClick={() => setActive(s.id)}>{t(s.ar, s.en)}</button>)}
+          {services.map(s => <button key={s.id} className={active === s.id ? "filter active" : "filter"} onClick={() => setActive(s.id)}>{serviceText(s.id)}</button>)}
           <label className="search"><span>⌕</span><input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("ابحث عن خدمة...", "Search services...")} /></label>
         </div>
         <div className="service-grid">
           {filtered.map((s, i) => <button className={"service-card card-" + s.id} key={s.id} onClick={() => alert(t("هذه واجهة استعراضية. سيتم تفعيل الخدمة بعد تجهيز النظام والتشغيل.", "This is a UI prototype. The service will be enabled after its systems and operations are ready."))}>
             <div className="card-top"><span className="service-icon">{s.icon}</span><span className="card-arrow">↗</span></div>
-            <span className="card-tag">{s.tag}</span><h3>{rtl ? s.ar : s.en}</h3><p>{lang === "ar" ? s.descAr : lang === "en" ? s.descEn : (translations[lang as Exclude<Lang, "ar" | "en">][s.descEn] || s.descEn)}</p>
+            <span className="card-tag">{serviceText(s.tag)}</span><h3>{serviceText(s.id)}</h3><p>{serviceText(s.id + "_desc")}</p>
             <span className="card-cta">{t("اكتشف الخدمة", "Explore service")} <b>←</b></span>
           </button>)}
           {filtered.length === 0 && <div className="empty">{t("لا توجد خدمات مطابقة للبحث.", "No matching services found.")}</div>}
