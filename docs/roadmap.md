@@ -12,6 +12,7 @@
 - [ ] Build authentication and role permissions
 - [ ] Build merchant catalog and availability
 - [ ] Build customer cart and order lifecycle
+- [x] Create interactive role-based UI preview for customer, merchant, courier and admin (demo data only)
 - [ ] Build merchant order console
 - [ ] Add notifications and customer support
 
