@@ -47,3 +47,36 @@ test("minor unit serialization is exact and rejects negative money", () => {
   assert.equal(policy.toMinorUnitString(900719925474099312345n), "900719925474099312345");
   assert.throws(() => policy.toMinorUnitString(-1n), RangeError);
 });
+
+test("canonical order hash changes when a material order field changes", () => {
+  const base = {
+    merchantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    fulfillmentType: "PICKUP",
+    customerNote: "No onions",
+    items: [{ productId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", quantity: 1 }],
+  };
+  assert.notEqual(policy.hashOrderRequest(base), policy.hashOrderRequest({
+    ...base, items: [{ ...base.items[0], quantity: 2 }],
+  }));
+  assert.notEqual(policy.hashOrderRequest(base), policy.hashOrderRequest({
+    ...base, customerNote: "Extra napkins",
+  }));
+  assert.notEqual(policy.hashOrderRequest(base), policy.hashOrderRequest({
+    ...base, merchantId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+  }));
+});
+
+test("canonical order hash distinguishes fulfillment modes", () => {
+  const pickup = {
+    merchantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    fulfillmentType: "PICKUP",
+    customerNote: null,
+    items: [{ productId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", quantity: 1 }],
+  };
+  const delivery = {
+    ...pickup,
+    fulfillmentType: "DELIVERY",
+    addressId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  };
+  assert.notEqual(policy.hashOrderRequest(pickup), policy.hashOrderRequest(delivery));
+});
