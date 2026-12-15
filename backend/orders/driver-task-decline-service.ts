@@ -28,7 +28,7 @@ export async function declineDriverTask(
     return { ok: false, code: "NOT_AUTHORIZED" };
   }
 
-  const driverProfileId = driverProfileId;
+  const driverProfileId: string = actor.driverProfileId!;
 
   try {
     return await db.$transaction(async (tx: Prisma.TransactionClient) => {
