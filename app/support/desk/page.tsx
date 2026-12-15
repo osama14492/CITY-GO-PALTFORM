@@ -133,7 +133,7 @@ export default function SupportDeskPage() {
                 <button type="button" onClick={() => setSelected(item.id)}>{selected === item.id ? "مفتوحة" : "عرض المحادثة"}</button>
                 {!isAdmin && !item.assignedToId && (item.status === "OPEN" || item.status === "IN_PROGRESS") && <button type="button" disabled={busy} onClick={() => void action(item.id, { action: "claim" })}>استلام الحالة</button>}
                 {isAdmin && <select aria-label="تعيين موظف الدعم" value={item.assignedToId ?? ""} disabled={busy || item.status === "RESOLVED" || item.status === "CLOSED"} onChange={(e) => void action(item.id, { action: "assign", assigneeId: e.target.value })}>
-                  {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.displayName}</option>)}
+                  <option value="" disabled>اختر موظف الدعم</option>{agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.displayName}</option>)}
                 </select>}
                 {item.assignedToId && <small>تم تعيينها</small>}
               </div>
