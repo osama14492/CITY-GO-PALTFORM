@@ -13,6 +13,7 @@ type Product = {
 type CartLine = { product: Product; quantity: number };
 type Catalog = { merchant: Merchant & { coverUrl?: string | null; openingHours?: { day: string; closed: boolean; open: string; close: string }[] | null; serviceAreas?: { id: string; name: string; city: string }[] }; categories: Category[]; products: Product[] };
 type ApiError = { error?: string };
+type SavedAddress = { id: string; label: string | null; recipient: string; phone: string; addressLine: string; area: string; city: string; latitude: string | null; longitude: string | null };
 
 function money(minor: string, currency: string, lang: "ar" | "en") {
   const amount = Number(minor) / 100;
@@ -39,6 +40,11 @@ export default function StorePage() {
   const [notice, setNotice] = useState("");
   const [orderCode, setOrderCode] = useState("");
   const [showCart, setShowCart] = useState(false);
+  const [fulfillmentType, setFulfillmentType] = useState<"PICKUP" | "DELIVERY">("PICKUP");
+  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState("");
+  const [customerNote, setCustomerNote] = useState("");
+  const [orderTotal, setOrderTotal] = useState("");
   const ar = lang === "ar";
   const t = (a: string, e: string) => ar ? a : e;
 
@@ -95,7 +101,7 @@ export default function StorePage() {
   }
 
   async function checkout() {
-    if (!catalog || cart.length === 0 || mixedCurrency) return;
+    if (!catalog || cart.length === 0 || mixedCurrency) return;\n    if (fulfillmentType === "DELIVERY" && (!selectedAddressId || !addresses.some((address) => address.id === selectedAddressId && address.latitude !== null && address.longitude !== null))) {\n      setNotice(t("اختر عنواناً محفوظاً يحتوي على موقع جغرافي دقيق، أو أضف موقعك من صفحة حسابي.", "Choose a saved address with GPS coordinates, or add your location from My Account."));\n      return;\n    }
     setBusy(true);
     setNotice("");
     try {
@@ -158,7 +164,7 @@ export default function StorePage() {
       </section>
 
       {notice && <div className="store-notice" role="status">{notice}</div>}
-      {orderCode && <div className="store-success"><strong>{t("تم تسجيل طلب الاستلام بنجاح", "Pickup order placed successfully")}</strong><span>{t("رقم الطلب:", "Order number:")} {orderCode}</span><a href="/workspace">{t("متابعة طلباتي", "View my orders")}</a></div>}
+      {orderCode && <div className="store-success"><strong>{t("تم تسجيل طلب الاستلام بنجاح", "Pickup order placed successfully")}</strong><span>{t("رقم الطلب:", "Order number:")} {orderCode}</span>{orderTotal && <span>{t("الإجمالي المعتمد:", "Confirmed total:")} {orderTotal}</span>}<a href="/workspace">{t("متابعة طلباتي", "View my orders")}</a></div>}
 
       {!catalog ? (
         <section className="store-section">
