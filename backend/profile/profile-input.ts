@@ -37,8 +37,8 @@ const ADDRESS_FIELDS = new Set([
 
 function cleanText(value: unknown, min: number, max: number): string | null {
   if (typeof value !== "string") return null;
-  const result = value.trim().replace(/\\s+/g, " ");
-  if (result.length < min || result.length > max || /[\\u0000-\\u001f<>]/.test(result)) return null;
+  const result = value.trim().replace(/\s+/g, " ");
+  if (result.length < min || result.length > max || /[\u0000-\u001f<>]/.test(result)) return null;
   return result;
 }
 
