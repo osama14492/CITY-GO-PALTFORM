@@ -4,7 +4,7 @@ const path = require("node:path");
 const Module = require("node:module");
 const ts = require("typescript");
 
-function loadTs(relativePath) {
+function loadTs(relativePath, overrides = {}) {
   const filename = path.resolve(__dirname, relativePath);
   const source = require("node:fs").readFileSync(filename, "utf8");
   const compiled = ts.transpileModule(source, {
@@ -13,11 +13,18 @@ function loadTs(relativePath) {
   const loaded = new Module(filename, module);
   loaded.filename = filename;
   loaded.paths = Module._nodeModulePaths(path.dirname(filename));
-  loaded._compile(compiled.outputText, filename);
+  const originalLoad = Module._load;
+  Module._load = function(request, parent, isMain) {
+    if (Object.prototype.hasOwnProperty.call(overrides, request)) return overrides[request];
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try { loaded._compile(compiled.outputText, filename); }
+  finally { Module._load = originalLoad; }
   return loaded.exports;
 }
 
-const { createDatabaseDeliveryResolver } = loadTs("../orders/database-delivery-resolver.ts");
+const geofence = loadTs("../orders/delivery-geofence.ts");
+const { createDatabaseDeliveryResolver } = loadTs("../orders/database-delivery-resolver.ts", { "./delivery-geofence": geofence });
 const square = {
   type: "Polygon",
   coordinates: [[
