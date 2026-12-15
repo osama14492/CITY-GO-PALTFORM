@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../../../../../lib/db/prisma";
-import { resolveRequestActor, readUniqueCookie } from "../../../../../../backend/auth/request-actor";
-import { hasPermission } from "../../../../../../backend/auth/authorization";
-import { verifyCsrfToken } from "../../../../../../backend/auth/cookie-security";
-import { authJson, getAuthHttpConfig, hasTrustedOrigin } from "../../../../../../backend/auth/http-boundary";
+import { prisma } from "../../../../../../../lib/db/prisma";
+import { resolveRequestActor, readUniqueCookie } from "../../../../../../../backend/auth/request-actor";
+import { hasPermission } from "../../../../../../../backend/auth/authorization";
+import { verifyCsrfToken } from "../../../../../../../backend/auth/cookie-security";
+import { authJson, getAuthHttpConfig, hasTrustedOrigin } from "../../../../../../../backend/auth/http-boundary";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,6 +39,19 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ m
         select: { id: true, status: true, displayName: true },
       });
       if (!existing || existing.status !== "UNDER_REVIEW") return null;
+      if (decision === "APPROVE") {
+        const ownerRole = await tx.role.findUnique({ where: { code: "MERCHANT_OWNER" }, select: { id: true } });
+        if (!ownerRole) throw new Error("MERCHANT_OWNER_ROLE_NOT_SEEDED");
+        await tx.userRole.createMany({
+          data: [{
+            userId: (await tx.merchantMember.findFirstOrThrow({
+              where: { merchantId, memberRole: "OWNER" }, select: { userId: true },
+            })).userId,
+            roleId: ownerRole.id,
+          }],
+          skipDuplicates: true,
+        });
+      }
       const updated = await tx.merchant.update({
         where: { id: merchantId },
         data: { status: decision === "APPROVE" ? "ACTIVE" : "REJECTED" },
