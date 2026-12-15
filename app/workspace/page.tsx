@@ -199,7 +199,7 @@ export default function WorkspacePage() {
     ...(canCustomer ? [{ id: "customer" as const, label: "العميل" }] : []),
     ...(canMerchant ? [{ id: "merchant" as const, label: "التاجر" }] : []),
     ...(canCourier ? [{ id: "courier" as const, label: "المندوب" }] : []),
-    ...(user?.roles.includes("ADMIN") || user?.roles.includes("SUPER_ADMIN") ? [{ id: "admin" as const, label: "الإدارة" }] : []),
+    ...(user?.roles.includes("OPERATIONS_ADMIN") || user?.roles.includes("FINANCE_ADMIN") ? [{ id: "admin" as const, label: "الإدارة" }] : []),
   ], [canCustomer, canMerchant, canCourier, user]);
 
   if (loading) return <main className="live-workspace" dir="rtl"><div className="live-loading">جاري التحقق من اتصال CITY GO...</div></main>;
