@@ -22,3 +22,23 @@ use only the App Password generated for CITY GO.
 The provider adapter alone does not mean email is enabled. The verification and
 password-reset HTTP flows must call this adapter, and a successful delivery test must
 be observed before enabling first-admin activation. Keep public registration disabled.
+
+## One-time first administrator
+
+The endpoint `POST /api/v1/auth/bootstrap/first-admin` creates the configured first
+administrator only when no OPERATIONS_ADMIN exists. It requires:
+
+- `CITYGO_ADMIN_EMAIL`: the exact owner mailbox (set to the intended administrator).
+- `CITYGO_ADMIN_BOOTSTRAP_TOKEN`: a random secret of at least 32 bytes, supplied
+  only in the `x-citygo-bootstrap-token` request header.
+- Working Gmail SMTP and `APP_BASE_URL` so the verification message can be delivered.
+
+The account is created as PENDING with OPERATIONS_ADMIN and FINANCE_ADMIN roles,
+without a password. It cannot log in until email verification activates it. After
+verification, request a password reset to set its first password, then enroll TOTP
+MFA at first administrative access. The bootstrap route refuses to run once any
+OPERATIONS_ADMIN exists. Remove `CITYGO_ADMIN_BOOTSTRAP_TOKEN` from Railway immediately
+after a successful bootstrap. Never place the token in GitHub or chat.
+
+Public customer registration remains disabled. The email verification and password
+recovery endpoints are rate limited; password recovery revokes existing refresh sessions.
