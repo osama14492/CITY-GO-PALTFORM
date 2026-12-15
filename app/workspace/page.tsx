@@ -17,6 +17,39 @@ type Order = {
   history?: { fromStatus: string | null; toStatus: string; note: string | null; createdAt: string }[];
   items: { id?: string; productName: string; quantity: number }[];
 };
+
+type CatalogCategory = { id: string; nameAr: string; nameEn: string; sortOrder: number };
+type CatalogProduct = {
+  id: string; categoryId: string | null; nameAr: string; nameEn: string; description: string | null;
+  priceMinor: string; currency: string; status: "DRAFT" | "ACTIVE" | "HIDDEN" | "OUT_OF_STOCK";
+  updatedAt: string; category: { id: string; nameAr: string; nameEn: string } | null;
+};
+type CatalogPayload = { merchant: { id: string; displayName: string; slug: string }; categories: CatalogCategory[]; products: CatalogProduct[] };
+type ProductDraft = {
+  nameAr: string; nameEn: string; description: string; price: string; currency: string;
+  status: "DRAFT" | "ACTIVE" | "HIDDEN" | "OUT_OF_STOCK"; categoryId: string;
+};
+function emptyProductDraft(): ProductDraft {
+  return { nameAr: "", nameEn: "", description: "", price: "", currency: "EGP", status: "DRAFT", categoryId: "" };
+}
+function priceToMinorUnits(value: string): string | null {
+  const normalized = value.trim();
+  if (!/^\\d{1,12}(?:\\.\\d{1,2})?$/.test(normalized)) return null;
+  const [whole, fraction = ""] = normalized.split(".");
+  const minor = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
+  return minor > 0n ? minor.toString() : null;
+}
+function minorUnitsToPrice(value: string): string {
+  const amount = BigInt(value);
+  return (amount / 100n).toString() + "." + (amount % 100n).toString().padStart(2, "0");
+}
+function productStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    DRAFT: "مسودة", ACTIVE: "نشط ويظهر للعملاء", HIDDEN: "مخفي", OUT_OF_STOCK: "نفد المخزون",
+  };
+  return labels[status] ?? status;
+}
+
 type Merchant = { id: string; displayName: string; permissions: string[]; orderCount: number };
 type AdminOverview = { metrics: { totalOrders: number; pendingOrders: number; activeMerchants: number; availableDrivers: number }; statusCounts: { status: string; count: number }[]; recentOrders: Order[] };
 type DispatchQueue = { orders: { id:string; publicCode:string; currency:string; totalMinor:string; createdAt:string; merchant:{displayName:string}; address:{area:string;city:string}|null; items:{productName:string;quantity:number}[] }[]; drivers:{id:string;displayName:string}[] };
@@ -73,6 +106,9 @@ function friendlyError(code: string) {
     UNAUTHENTICATED: "انتهت الجلسة. سجّل الدخول مجدداً.", FORBIDDEN: "هذا الحساب لا يملك صلاحية هذه الصفحة.",
     CUSTOMER_ORDERS_UNAVAILABLE: "تعذر تحميل الطلبات الآن.", MERCHANT_ORDERS_UNAVAILABLE: "تعذر تحميل طلبات المتجر.",
     DRIVER_TASKS_UNAVAILABLE: "تعذر تحميل مهام التوصيل.",
+    MERCHANT_CATALOG_UNAVAILABLE: "تعذر تحميل كتالوج المتجر.",
+    PRODUCT_CREATE_UNAVAILABLE: "تعذر إضافة المنتج الآن.",
+    PRODUCT_UPDATE_UNAVAILABLE: "تعذر حفظ تعديلات المنتج الآن.",
   };
   return messages[code] ?? "لم نتمكن من إتمام العملية. (" + code + ")";
 }
@@ -88,6 +124,14 @@ export default function WorkspacePage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [merchantId, setMerchantId] = useState("");
+
+  const [merchantSection, setMerchantSection] = useState<"orders" | "catalog">("orders");
+  const [catalogProducts, setCatalogProducts] = useState<CatalogProduct[]>([]);
+  const [catalogCategories, setCatalogCategories] = useState<CatalogCategory[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [productDraft, setProductDraft] = useState<ProductDraft>(emptyProductDraft());
+
   const [tasks, setTasks] = useState<Task[]>([]);
   const [adminOverview, setAdminOverview] = useState<AdminOverview | null>(null);
   const [dispatchQueue, setDispatchQueue] = useState<DispatchQueue | null>(null);
@@ -118,9 +162,23 @@ export default function WorkspacePage() {
         const chosen = data.merchants.find((m) => m.id === selectedMerchant) ?? data.merchants[0];
         setMerchantId(chosen?.id ?? "");
         if (chosen) {
-          const result = await request<{ orders: Order[] }>(`/api/v1/merchant/orders?merchantId=${encodeURIComponent(chosen.id)}&page=1&pageSize=30`);
+          setCatalogLoading(chosen.permissions.includes("catalog:read"));
+          const [result, catalog] = await Promise.all([
+            request<{ orders: Order[] }>(`/api/v1/merchant/orders?merchantId=${encodeURIComponent(chosen.id)}&page=1&pageSize=30`),
+            chosen.permissions.includes("catalog:read")
+              ? request<CatalogPayload>(`/api/v1/merchant/catalog?merchantId=${encodeURIComponent(chosen.id)}`)
+              : Promise.resolve(null),
+          ]);
           setOrders(result.orders);
-        } else setOrders([]);
+          setCatalogProducts(catalog?.products ?? []);
+          setCatalogCategories(catalog?.categories ?? []);
+          setCatalogLoading(false);
+        } else {
+          setOrders([]);
+          setCatalogProducts([]);
+          setCatalogCategories([]);
+          setCatalogLoading(false);
+        }
       } else if (activeView === "courier" && activeUser.roles.includes("DRIVER")) {
         const [profile, data] = await Promise.all([
           request<{ driver: { status: string } }>("/api/v1/driver/me"),
@@ -202,6 +260,63 @@ export default function WorkspacePage() {
     } catch (err) { setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED")); }
     finally { setBusy(false); }
   }
+
+  async function saveProduct(event: FormEvent) {
+    event.preventDefault();
+    if (!merchantId) return;
+    const priceMinor = priceToMinorUnits(productDraft.price);
+    const currency = productDraft.currency.trim().toUpperCase();
+    if (!priceMinor) { setError("أدخل سعراً صحيحاً أكبر من صفر وبحد أقصى منزلتين عشريتين."); return; }
+    if (!/^[A-Z]{3}$/.test(currency)) { setError("رمز العملة يجب أن يتكون من ثلاثة أحرف لاتينية."); return; }
+    setBusy(true); setError("");
+    const payload = {
+      nameAr: productDraft.nameAr.trim(),
+      nameEn: productDraft.nameEn.trim(),
+      description: productDraft.description.trim() || null,
+      priceMinor,
+      currency,
+      categoryId: productDraft.categoryId || null,
+      status: productDraft.status,
+    };
+    try {
+      if (editingProductId) {
+        await request(`/api/v1/merchant/catalog/${editingProductId}`, {
+          method: "PATCH", body: JSON.stringify(payload),
+        });
+      } else {
+        await request("/api/v1/merchant/catalog", {
+          method: "POST", body: JSON.stringify({ merchantId, ...payload }),
+        });
+      }
+      setProductDraft(emptyProductDraft());
+      setEditingProductId(null);
+      if (user) await loadData(user, "merchant", merchantId);
+    } catch (err) {
+      setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function editProduct(product: CatalogProduct) {
+    setEditingProductId(product.id);
+    setProductDraft({
+      nameAr: product.nameAr,
+      nameEn: product.nameEn,
+      description: product.description ?? "",
+      price: minorUnitsToPrice(product.priceMinor),
+      currency: product.currency,
+      status: product.status,
+      categoryId: product.categoryId ?? "",
+    });
+    setMerchantSection("catalog");
+  }
+
+  function resetProductForm() {
+    setEditingProductId(null);
+    setProductDraft(emptyProductDraft());
+  }
+
   async function assignDriver(orderId: string) {
     const driverProfileId = selectedDriverIds[orderId];
     if (!driverProfileId) { setError("لا يوجد مندوب متاح لإسناد الطلب."); return; }
@@ -224,6 +339,10 @@ export default function WorkspacePage() {
   const canMerchant = Boolean(user?.roles.some((r) => r === "MERCHANT_OWNER" || r === "MERCHANT_STAFF"));
   const canCourier = Boolean(user?.roles.includes("DRIVER"));
   const canCustomer = Boolean(user?.roles.includes("CUSTOMER"));
+  const activeMerchant = merchants.find((merchant) => merchant.id === merchantId) ?? merchants[0];
+  const canReadCatalog = Boolean(activeMerchant?.permissions.includes("catalog:read"));
+  const canManageCatalog = Boolean(activeMerchant?.permissions.includes("catalog:manage"));
+
   const availableViews = useMemo(() => [
     ...(canCustomer ? [{ id: "customer" as const, label: "العميل" }] : []),
     ...(canMerchant ? [{ id: "merchant" as const, label: "التاجر" }] : []),
@@ -263,13 +382,37 @@ export default function WorkspacePage() {
       </section>}
 
       {view === "merchant" && canMerchant && <section className="live-panel">
-        <div className="live-panel-heading"><div><span className="live-eyebrow">MERCHANT WORKSPACE</span><h2>طلبات المتجر</h2></div><button onClick={() => user && void loadData(user, "merchant", merchantId)} disabled={busy}>تحديث ↻</button></div>
-        {merchants.length > 1 && <label className="live-select-label">المتجر<select value={merchantId} onChange={(e) => { setMerchantId(e.target.value); if (user) void loadData(user, "merchant", e.target.value); }}>{merchants.map((m) => <option value={m.id} key={m.id}>{m.displayName}</option>)}</select></label>}
-        {!merchants.length ? <div className="live-empty">لا يوجد متجر نشط مرتبط بهذا الحساب.</div> : orders.length === 0 ? <div className="live-empty">لا توجد طلبات حالياً لهذا المتجر.</div> : <div className="live-order-list">{orders.map((order) => <article className="live-order" key={order.id}><div className="live-order-top"><b>{order.publicCode}</b><span>{statusLabel(order.status)}</span></div><p>العميل: {order.customer?.displayName ?? "—"} · {new Date(order.createdAt).toLocaleString("ar-EG")}</p><div className="live-order-items">{order.items.map((item, i) => <span key={item.id ?? i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-merchant-order-context"><span className="live-order-tag">{order.fulfillmentType === "DELIVERY" ? "طلب توصيل" : "طلب استلام من المتجر"}</span>{order.fulfillmentType === "DELIVERY" && order.address && <><p><b>المستلم والعنوان:</b> {order.address.recipient} · {[order.address.addressLine, order.address.area, order.address.city].filter(Boolean).join("، ")}</p>{order.address.phone && <a href={`tel:${order.address.phone}`}>اتصال بالعميل: {order.address.phone}</a>}{order.address.instructions && <p><b>تعليمات الوصول:</b> {order.address.instructions}</p>}</>}{order.customerNote && <p><b>ملاحظة العميل:</b> {order.customerNote}</p>}</div><div className="live-order-bottom"><strong>{money(order.totalMinor, order.currency)}</strong><div className="live-order-actions">
+        <div className="live-panel-heading"><div><span className="live-eyebrow">MERCHANT WORKSPACE</span><h2>{merchantSection === "orders" ? "طلبات المتجر" : "إدارة الكتالوج"}</h2></div><button onClick={() => user && void loadData(user, "merchant", merchantId)} disabled={busy}>تحديث ↻</button></div>
+        {merchants.length > 1 && <label className="live-select-label">المتجر<select value={merchantId} onChange={(e) => { setMerchantId(e.target.value); setMerchantSection("orders"); resetProductForm(); if (user) void loadData(user, "merchant", e.target.value); }}>{merchants.map((m) => <option value={m.id} key={m.id}>{m.displayName}</option>)}</select></label>}
+        {canReadCatalog && <nav className="live-merchant-tabs"><button className={merchantSection === "orders" ? "selected" : ""} onClick={() => setMerchantSection("orders")}>الطلبات</button><button className={merchantSection === "catalog" ? "selected" : ""} onClick={() => setMerchantSection("catalog")}>الكتالوج ({catalogProducts.length})</button></nav>}
+        {!merchants.length ? <div className="live-empty">لا يوجد متجر نشط مرتبط بهذا الحساب.</div>
+          : merchantSection === "orders" ? (orders.length === 0 ? <div className="live-empty">لا توجد طلبات حالياً لهذا المتجر.</div> : <div className="live-order-list">{orders.map((order) => <article className="live-order" key={order.id}><div className="live-order-top"><b>{order.publicCode}</b><span>{statusLabel(order.status)}</span></div><p>العميل: {order.customer?.displayName ?? "—"} · {new Date(order.createdAt).toLocaleString("ar-EG")}</p><div className="live-order-items">{order.items.map((item, i) => <span key={item.id ?? i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-merchant-order-context"><span className="live-order-tag">{order.fulfillmentType === "DELIVERY" ? "طلب توصيل" : "طلب استلام من المتجر"}</span>{order.fulfillmentType === "DELIVERY" && order.address && <><p><b>المستلم والعنوان:</b> {order.address.recipient} · {[order.address.addressLine, order.address.area, order.address.city].filter(Boolean).join("، ")}</p>{order.address.phone && <a href={`tel:${order.address.phone}`}>اتصال بالعميل: {order.address.phone}</a>}{order.address.instructions && <p><b>تعليمات الوصول:</b> {order.address.instructions}</p>}</>}{order.customerNote && <p><b>ملاحظة العميل:</b> {order.customerNote}</p>}</div><div className="live-order-bottom"><strong>{money(order.totalMinor, order.currency)}</strong><div className="live-order-actions">
           {order.status === "PENDING_MERCHANT" && <><button onClick={() => changeOrder(order.id, "ACCEPTED")} disabled={busy}>قبول الطلب</button><button className="danger" onClick={() => { const reason=window.prompt("اكتب سبب رفض الطلب:"); if(reason&&reason.trim().length>=3) void changeOrder(order.id,"REJECTED",reason.trim()); }} disabled={busy}>رفض</button></>}
           {order.status === "ACCEPTED" && <button onClick={() => changeOrder(order.id, "PREPARING")} disabled={busy}>بدء التجهيز</button>}
           {order.status === "PREPARING" && <button onClick={() => changeOrder(order.id, "READY_FOR_PICKUP")} disabled={busy}>جاهز للاستلام</button>}
-        </div></div></article>)}</div>}
+        </div></div></article>)}</div>)
+          : canReadCatalog ? <div className="live-catalog-workspace">
+              {canManageCatalog && <form className="live-product-form" onSubmit={saveProduct}>
+                <div className="live-catalog-form-heading"><div><span className="live-eyebrow">PRODUCT MANAGEMENT</span><h3>{editingProductId ? "تعديل المنتج" : "إضافة منتج جديد"}</h3></div>{editingProductId && <button type="button" className="live-secondary-button" onClick={resetProductForm}>إلغاء التعديل</button>}</div>
+                <div className="live-product-fields">
+                  <label>اسم المنتج بالعربية<input value={productDraft.nameAr} onChange={(e) => setProductDraft((x) => ({ ...x, nameAr: e.target.value }))} required maxLength={120} /></label>
+                  <label>اسم المنتج بالإنجليزية<input value={productDraft.nameEn} onChange={(e) => setProductDraft((x) => ({ ...x, nameEn: e.target.value }))} required maxLength={120} /></label>
+                  <label>السعر<input value={productDraft.price} onChange={(e) => setProductDraft((x) => ({ ...x, price: e.target.value }))} required inputMode="decimal" placeholder="مثال: 125.50" /></label>
+                  <label>العملة (3 أحرف)<input value={productDraft.currency} onChange={(e) => setProductDraft((x) => ({ ...x, currency: e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0,3) }))} required maxLength={3} placeholder="EGP" /></label>
+                  <label>التصنيف<select value={productDraft.categoryId} onChange={(e) => setProductDraft((x) => ({ ...x, categoryId: e.target.value }))}><option value="">بدون تصنيف</option>{catalogCategories.map((category) => <option key={category.id} value={category.id}>{category.nameAr} / {category.nameEn}</option>)}</select></label>
+                  <label>حالة المنتج<select value={productDraft.status} onChange={(e) => setProductDraft((x) => ({ ...x, status: e.target.value as ProductDraft["status"] }))}><option value="DRAFT">مسودة</option><option value="ACTIVE">نشط ويظهر للعملاء</option><option value="HIDDEN">مخفي</option><option value="OUT_OF_STOCK">نفد المخزون</option></select></label>
+                  <label className="wide">الوصف<textarea value={productDraft.description} onChange={(e) => setProductDraft((x) => ({ ...x, description: e.target.value }))} maxLength={2000} rows={3} /></label>
+                </div>
+                <div className="live-product-form-actions"><button type="submit" disabled={busy}>{busy ? "جارٍ الحفظ..." : editingProductId ? "حفظ التعديلات" : "إضافة المنتج"}</button><small>المنتج الجديد يُحفظ كمسودة ما لم تغيّر حالته إلى نشط.</small></div>
+              </form>}
+              {catalogLoading ? <div className="live-empty">جاري تحميل الكتالوج...</div>
+                : catalogProducts.length === 0 ? <div className="live-empty">لا توجد منتجات في كتالوج هذا المتجر حتى الآن.</div>
+                : <div className="live-catalog-list">{catalogProducts.map((product) => <article className="live-catalog-product" key={product.id}>
+                    <div><h4>{product.nameAr}</h4><p>{product.nameEn}</p>{product.category && <small>{product.category.nameAr} / {product.category.nameEn}</small>}<span className={"live-product-status " + product.status.toLowerCase()}>{productStatusLabel(product.status)}</span></div>
+                    <div className="live-catalog-product-actions"><strong>{money(product.priceMinor, product.currency)}</strong>{canManageCatalog && <button onClick={() => editProduct(product)} disabled={busy}>تعديل</button>}</div>
+                  </article>)}</div>}
+            </div>
+          : <div className="live-empty">هذا الحساب لا يملك صلاحية قراءة كتالوج المنتجات.</div>}
       </section>}
 
       {view === "courier" && canCourier && <section className="live-panel">
