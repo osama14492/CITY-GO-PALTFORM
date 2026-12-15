@@ -18,6 +18,8 @@ jobs:
         run: npx prisma generate --schema backend/prisma/schema.prisma
       - name: Type check
         run: npm run typecheck
+      - name: Domain security and order tests
+        run: npm run test:domain
       - name: Validate database schema
         run: npx --yes prisma@6.19.1 validate --schema backend/prisma/schema.prisma
         env:
