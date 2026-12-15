@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../../../../lib/db/prisma";
 import { resolveRequestActor, readUniqueCookie } from "../../../../../../backend/auth/request-actor";
 import { hasPermission } from "../../../../../../backend/auth/authorization";
@@ -121,7 +122,7 @@ export async function DELETE(
         data: { actorId: auth.actor.userId, action: "CUSTOMER_ADDRESS_DELETED", entityType: "Address", entityId: addressId },
       });
       return "DELETED" as const;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (result === "NOT_FOUND") return authJson({ error: "ADDRESS_NOT_FOUND" }, 404);
     if (result === "IN_USE") return authJson({ error: "ADDRESS_IN_USE" }, 409);
     return authJson({ ok: true });
