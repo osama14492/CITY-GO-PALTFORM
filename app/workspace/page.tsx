@@ -168,10 +168,10 @@ export default function WorkspacePage() {
           setCatalogLoading(canReadCatalogForMerchant);
           const [result, catalog] = await Promise.all([
             canReadOrders
-              ? request<{ orders: Order[] }>(`/api/v1/merchant/orders?merchantId=\${encodeURIComponent(chosen.id)}&page=1&pageSize=30`)
+              ? request<{ orders: Order[] }>(`/api/v1/merchant/orders?merchantId=${encodeURIComponent(chosen.id)}&page=1&pageSize=30`)
               : Promise.resolve({ orders: [] as Order[] }),
             canReadCatalogForMerchant
-              ? request<CatalogPayload>(`/api/v1/merchant/catalog?merchantId=\${encodeURIComponent(chosen.id)}`)
+              ? request<CatalogPayload>(`/api/v1/merchant/catalog?merchantId=${encodeURIComponent(chosen.id)}`)
               : Promise.resolve(null),
           ]);
           setOrders(result.orders);
