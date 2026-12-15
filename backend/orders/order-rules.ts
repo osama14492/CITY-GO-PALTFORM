@@ -158,3 +158,27 @@ export function calculateOrderTotalMinor(input: {
     return total + line.unitPriceMinor * BigInt(line.quantity);
   }, BigInt(0));
 }
+
+
+export type OrderTransitionRequestValidation =
+  | { valid: true }
+  | { valid: false; reason: "TRANSITION_NOT_ALLOWED" | "REASON_REQUIRED" | "REASON_TOO_LONG" };
+
+/** Validate state transition and require an auditable reason for cancellation/rejection. */
+export function validateOrderTransitionRequest(input: {
+  from: string;
+  to: string;
+  actor: OrderTransitionActor;
+  reason?: string | null;
+}): OrderTransitionRequestValidation {
+  const decision = canTransitionOrder(input.from, input.to, input.actor);
+  if (!decision.allowed) return { valid: false, reason: "TRANSITION_NOT_ALLOWED" };
+
+  if (input.to === "CANCELLED" || input.to === "REJECTED") {
+    const reason = input.reason?.trim() ?? "";
+    if (reason.length < 3) return { valid: false, reason: "REASON_REQUIRED" };
+    if (reason.length > 500) return { valid: false, reason: "REASON_TOO_LONG" };
+  }
+
+  return { valid: true };
+}
