@@ -5,7 +5,7 @@ const path = require("node:path");
 const Module = require("node:module");
 const ts = require("typescript");
 
-function loadTs(relativePath) {
+function loadTs(relativePath, overrides = {}) {
   const filename = path.resolve(__dirname, relativePath);
   const source = fs.readFileSync(filename, "utf8");
   const compiled = ts.transpileModule(source, {
@@ -18,7 +18,16 @@ function loadTs(relativePath) {
   const loaded = new Module(filename, module);
   loaded.filename = filename;
   loaded.paths = Module._nodeModulePaths(path.dirname(filename));
-  loaded._compile(compiled.outputText, filename);
+  const originalLoad = Module._load;
+  Module._load = function(request, parent, isMain) {
+    if (Object.prototype.hasOwnProperty.call(overrides, request)) return overrides[request];
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    loaded._compile(compiled.outputText, filename);
+  } finally {
+    Module._load = originalLoad;
+  }
   return loaded.exports;
 }
 
@@ -26,6 +35,7 @@ const auth = loadTs("../auth/authorization.ts");
 const order = loadTs("../orders/order-rules.ts");
 const inputs = loadTs("../auth/auth-input.ts");
 const sessions = loadTs("../auth/session-policy.ts");
+const tokenCrypto = loadTs("../auth/refresh-token-crypto.ts", { "./session-policy": sessions });
 
 const targetOrder = {
   customerId: "customer-1",
@@ -155,4 +165,17 @@ test("refresh sessions reject replay, revocation, expiry and invalid timestamps"
 test("refresh token secret format is strict", () => {
   assert.equal(sessions.isValidRefreshTokenSecret("a".repeat(43)), true);
   assert.equal(sessions.isValidRefreshTokenSecret("short"), false);
+});
+
+
+test("refresh token generation returns a one-time secret and a SHA-256 hash", () => {
+  const first = tokenCrypto.createRefreshTokenSecret();
+  const second = tokenCrypto.createRefreshTokenSecret();
+  assert.equal(sessions.isValidRefreshTokenSecret(first.rawToken), true);
+  assert.equal(first.tokenHash.length, 64);
+  assert.match(first.tokenHash, /^[a-f0-9]{64}$/);
+  assert.notEqual(first.rawToken, first.tokenHash);
+  assert.notEqual(first.rawToken, second.rawToken);
+  assert.equal(tokenCrypto.hashRefreshTokenSecret(first.rawToken), first.tokenHash);
+  assert.throws(() => tokenCrypto.hashRefreshTokenSecret("not-a-valid-token"), TypeError);
 });
