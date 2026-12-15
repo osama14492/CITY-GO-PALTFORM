@@ -177,7 +177,7 @@ export async function verifyMfaCode(
       });
       return claimed.count === 1;
     }
-    if (!/^[A-Fa-f0-9]{16}(?:-[A-Fa-f0-9]{4}){3}$/.test(code)) return false;
+    if (!/^[A-Fa-f0-9]{4}(?:-[A-Fa-f0-9]{4}){3}$/.test(code)) return false;
     const codeHash = recoveryCodeHash(code);
     return await database.$transaction(async (tx) => {
       const match = await tx.mfaRecoveryCode.findUnique({ where: { codeHash } });
