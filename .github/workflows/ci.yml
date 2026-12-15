@@ -23,6 +23,7 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://citygo:citygo_test_password@localhost:5432/citygo_test?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://citygo:citygo_test_password@localhost:5432/citygo_test?schema=public
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,6 +46,7 @@ jobs:
         run: npx --yes prisma@6.19.1 validate --schema backend/prisma/schema.prisma
         env:
           DATABASE_URL: postgresql://citygo:validation-only@localhost:5432/citygo
+          DATABASE_URL_UNPOOLED: postgresql://citygo:validation-only@localhost:5432/citygo
       - name: Apply complete migration history to disposable PostgreSQL
         run: npx prisma migrate deploy --schema backend/prisma/schema.prisma
       - name: Seed baseline roles
