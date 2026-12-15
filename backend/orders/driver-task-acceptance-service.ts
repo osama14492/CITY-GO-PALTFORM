@@ -43,7 +43,7 @@ export async function acceptDriverTask(
       if (!decision.idempotent) {
         const changed = await tx.deliveryTask.updateMany({
           where: { id: task.id, status: "ASSIGNED", driverId: actor.driverProfileId },
-          data: { status: "ACCEPTED" },
+          data: { status: "ACCEPTED", acceptedAt },
         });
         if (changed.count !== 1) return { ok: false, code: "CONCURRENT_CHANGE" } as const;
         await tx.auditLog.create({
