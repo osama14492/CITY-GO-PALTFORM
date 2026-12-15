@@ -44,7 +44,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ c
         if (claimed.count !== 1) return { error: "CASE_ALREADY_ASSIGNED" as const };
         const updated = await tx.supportCase.findUniqueOrThrow({
           where: { id: caseId },
-          select: { id: true, status: true, assignedToId: true, updatedAt: true },
+          select: { id: true, status: true, assignedToId: true, updatedAt: true, resolvedAt: true },
         });
         await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_CLAIMED", entityType: "SupportCase", entityId: caseId, metadata: {} } });
         return { updated };
@@ -78,7 +78,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ c
           data: { status: nextStatus as "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED", resolvedAt: nextStatus === "RESOLVED" || nextStatus === "CLOSED" ? new Date() : null },
           select: { id: true, status: true, assignedToId: true, updatedAt: true, resolvedAt: true },
         });
-        await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_STATUS_CHANGED", entityType: "SupportCase", entityId: caseId, metadata: { status: nextStatus } } });
+        await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_STATUS_CHANGED", entityType: "SupportCase", entityId: caseId, metadata: { status: String(nextStatus) } } });
         return { updated };
       }
       return { error: "INVALID_ACTION" as const };
@@ -88,7 +88,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ c
       const status = code === "CASE_NOT_FOUND" ? 404 : code === "INVALID_ACTION" || code === "INVALID_STATUS" || code === "INVALID_ASSIGNEE" ? 400 : code === "CASE_ALREADY_ASSIGNED" ? 409 : 403;
       return authJson({ error: code }, status);
     }
-    return authJson({ case: { ...result.updated, updatedAt: result.updated.updatedAt.toISOString(), ...("resolvedAt" in result.updated ? { resolvedAt: result.updated.resolvedAt?.toISOString() ?? null } : {}) } });
+    return authJson({ case: { ...result.updated, updatedAt: result.updated.updatedAt.toISOString(), resolvedAt: result.updated.resolvedAt?.toISOString() ?? null } });
   } catch {
     return authJson({ error: "SUPPORT_CASE_UPDATE_UNAVAILABLE" }, 503);
   }
