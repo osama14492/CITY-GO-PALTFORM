@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const [totalOrders, pendingOrders, activeMerchants, availableDrivers, recentOrders, statusCounts] =
+    const [totalOrders, pendingOrders, activeMerchants, availableDrivers, recentOrders] =
       await prisma.$transaction([
         prisma.order.count(),
         prisma.order.count({ where: { status: "PENDING_MERCHANT" } }),
@@ -40,10 +40,6 @@ export async function GET(request: NextRequest) {
             customer: { select: { displayName: true } },
           },
         }),
-        prisma.order.groupBy({
-          by: ["status"],
-          _count: { _all: true },
-        }),
       ]);
 
     return authJson({
@@ -53,10 +49,6 @@ export async function GET(request: NextRequest) {
         activeMerchants,
         availableDrivers,
       },
-      statusCounts: statusCounts.map((entry) => ({
-        status: entry.status,
-        count: entry._count._all,
-      })),
       recentOrders: recentOrders.map((order) => ({
         ...order,
         totalMinor: order.totalMinor.toString(),
