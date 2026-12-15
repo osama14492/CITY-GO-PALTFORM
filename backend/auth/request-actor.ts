@@ -1,7 +1,9 @@
 import { APP_ROLES, permissionsForMerchantRole, type AppRole, type AuthenticatedActor } from "./authorization";
 import { verifyAccessToken } from "./access-token";
+import { verifyMfaProof } from "./mfa-proof";
 
 const ACCESS_COOKIE_NAME = "citygo_access";
+const MFA_COOKIE_NAME = "citygo_mfa";
 
 export function readUniqueCookie(cookieHeader: string | null, name: string): string | null {
   if (!cookieHeader || !name || /[=;\s]/.test(name)) return null;
@@ -24,6 +26,7 @@ export interface RequestActorDatabase {
       roles: Array<{ role: { code: string } }>;
       merchantMemberships: Array<{ merchantId: string; memberRole: string; merchant: { status: string } }>;
       assignedSupportCases: Array<{ orderId: string }>;
+      mfaCredential: { enabledAt: Date | null } | null;
       driver: { id: string; status: string } | null;
     } | null>;
   };
@@ -42,6 +45,7 @@ export async function resolveRequestActor(
 ): Promise<AuthenticatedActor | null> {
   const rawToken = readUniqueCookie(request.headers.get("cookie"), ACCESS_COOKIE_NAME);
   const claims = verifyAccessToken(rawToken, secret, { now });
+  const rawMfaProof = readUniqueCookie(request.headers.get("cookie"), MFA_COOKIE_NAME);
   if (!claims) return null;
 
   try {
