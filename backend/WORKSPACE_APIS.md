@@ -1,0 +1,13 @@
+# Merchant and driver workspace APIs
+
+All routes require a valid server-issued access session. Identity, roles, merchant memberships, granular merchant permissions and driver profile IDs are reloaded from PostgreSQL for each request. Responses are non-cacheable.
+
+## Merchant
+- GET /api/v1/merchant/me — active merchant memberships for the signed-in merchant owner/staff, including persisted member role, effective permissions and catalog/order counts.
+- GET /api/v1/merchant/orders?merchantId=:id&page=1&pageSize=20&status=:status — paginated orders for one active merchant. Requires that merchant's `orders:read` permission. Monetary BigInt fields are serialized as decimal strings. Customer delivery details are returned only inside the authorized merchant scope.
+
+## Driver
+- GET /api/v1/driver/me — the signed-in driver's profile and availability status.
+- GET /api/v1/driver/tasks?status=ASSIGNED|ACCEPTED|PICKED_UP — only tasks assigned to the authenticated driver's database profile. Defaults to all active task states and is capped at 50 records. Delivery contact/address details are returned only for the assigned driver's tasks.
+
+These are read APIs. Driver availability changes, task acceptance, pickup and delivery remain disabled until the corresponding transactional state-change services and audit/dispatch policies are connected. No endpoint permits clients to submit user IDs, driver IDs, merchant IDs as identity claims, or order totals.
