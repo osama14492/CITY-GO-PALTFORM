@@ -1,11 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
-import { prisma } from "../../../../../lib/db/prisma";
-import { normalizeEmail } from "../../../../../backend/auth/auth-input";
-import { issueVerificationChallenge } from "../../../../../backend/auth/verification-service";
-import { sendSecurityEmail } from "../../../../../backend/auth/email-delivery";
-import { applyAuthRateLimits, authJson, getAuthHttpConfig, hasTrustedOrigin, trustedClientIp } from "../../../../../backend/auth/http-boundary";
+import { prisma } from "@/lib/db/prisma";
+import { normalizeEmail } from "@/backend/auth/auth-input";
+import { issueVerificationChallenge } from "@/backend/auth/verification-service";
+import { sendSecurityEmail } from "@/backend/auth/email-delivery";
+import { applyAuthRateLimits, authJson, getAuthHttpConfig, hasTrustedOrigin, trustedClientIp } from "@/backend/auth/http-boundary";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
