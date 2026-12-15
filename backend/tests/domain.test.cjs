@@ -60,7 +60,7 @@ test("customer can read only their own order", () => {
 });
 
 test("merchant access is scoped to active merchant membership", () => {
-  const member = actor({ roles: ["MERCHANT_OWNER"], merchantIds: ["merchant-1"] });
+  const member = actor({ roles: ["MERCHANT_OWNER"], merchantIds: ["merchant-1"], merchantPermissions: { "merchant-1": auth.permissionsForMerchantRole("OWNER") } });
   assert.equal(auth.canAccessMerchant(member, "merchant-1"), true);
   assert.equal(auth.canAccessMerchant(member, "merchant-2"), false);
   assert.equal(auth.resolveOrderReadScope(member, targetOrder).view, "merchant");
@@ -303,4 +303,15 @@ test("order transition authorization enforces customer, merchant, driver and MFA
     actor: { ...base, roles: ["DRIVER"], driverProfileId: "driver-2" },
     order: target, from: "ASSIGNED", to: "PICKED_UP",
   }), { allowed: false, reason: "NOT_AUTHORIZED" });
+});
+
+
+test("merchant membership roles grant only their explicit tenant permissions", () => {
+  const catalogEditor = actor({ roles: ["MERCHANT_STAFF"], merchantIds: ["merchant-1"], merchantPermissions: { "merchant-1": auth.permissionsForMerchantRole("CATALOG_EDITOR") } });
+  const viewer = actor({ roles: ["MERCHANT_STAFF"], merchantIds: ["merchant-1"], merchantPermissions: { "merchant-1": auth.permissionsForMerchantRole("VIEWER") } });
+  assert.equal(auth.hasMerchantPermission(catalogEditor, "merchant-1", "catalog:manage"), true);
+  assert.equal(auth.hasMerchantPermission(catalogEditor, "merchant-1", "orders:manage"), false);
+  assert.equal(auth.hasMerchantPermission(viewer, "merchant-1", "orders:read"), true);
+  assert.equal(auth.hasMerchantPermission(viewer, "merchant-2", "orders:read"), false);
+  assert.deepEqual(auth.permissionsForMerchantRole("UNKNOWN"), []);
 });

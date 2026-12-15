@@ -69,9 +69,10 @@ test("request actor is rebuilt from active database roles and memberships", asyn
       status: "ACTIVE",
       roles: [{ role: { code: "CUSTOMER" } }, { role: { code: "MERCHANT_STAFF" } }],
       merchantMemberships: [
-        { merchantId: "merchant-active", merchant: { status: "ACTIVE" } },
-        { merchantId: "merchant-paused", merchant: { status: "PAUSED" } },
+        { merchantId: "merchant-active", memberRole: "OWNER", merchant: { status: "ACTIVE" } },
+        { merchantId: "merchant-paused", memberRole: "VIEWER", merchant: { status: "PAUSED" } },
       ],
+      assignedSupportCases: [{ orderId: "order-open" }],
       driver: null,
     };
   } } };
@@ -82,6 +83,8 @@ test("request actor is rebuilt from active database roles and memberships", asyn
     userId: "user-1",
     roles: ["CUSTOMER", "MERCHANT_STAFF"],
     merchantIds: ["merchant-active"],
+    merchantPermissions: { "merchant-active": authz.permissionsForMerchantRole("OWNER") },
+    supportCaseOrderIds: ["order-open"],
     mfaVerified: false,
   });
   assert.equal(query.where.id, "user-1");
@@ -94,7 +97,7 @@ test("request actor fails closed for suspended users, unknown roles and database
   const dbWith = (user) => ({ user: { findUnique: async () => user } });
   const base = {
     id: "user-1", status: "ACTIVE", roles: [{ role: { code: "CUSTOMER" } }],
-    merchantMemberships: [], driver: null,
+    merchantMemberships: [], assignedSupportCases: [], driver: null,
   };
   assert.equal(await requestActor.resolveRequestActor(request, dbWith({ ...base, status: "SUSPENDED" }), secret, now), null);
   assert.equal(await requestActor.resolveRequestActor(request, dbWith({
@@ -110,7 +113,7 @@ test("request actor never trusts token claims for roles, tenant IDs or MFA", asy
   const token = tokens.createAccessToken("user-1", secret, { now });
   const database = { user: { findUnique: async () => ({
     id: "user-1", status: "ACTIVE", roles: [{ role: { code: "OPERATIONS_ADMIN" } }],
-    merchantMemberships: [], driver: null,
+    merchantMemberships: [], assignedSupportCases: [], driver: null,
   }) } };
   const actor = await requestActor.resolveRequestActor({
     headers: { get: () => "citygo_access=" + token },

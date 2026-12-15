@@ -12,6 +12,13 @@ enum VerificationChannel {
   PHONE
 }
 
+enum SupportCaseStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
 enum UserStatus {
   PENDING
   ACTIVE
@@ -95,6 +102,8 @@ model User {
   auditEvents  AuditLog[]   @relation("AuditActor")
   verificationChallenges VerificationChallenge[]
   passwordResetChallenges PasswordResetChallenge[]
+  supportCasesCreated SupportCase[] @relation("SupportCaseCreator")
+  assignedSupportCases SupportCase[] @relation("SupportCaseAssignee")
   refreshTokens RefreshToken[]
   idempotencyRecords IdempotencyRecord[]
 }
@@ -222,6 +231,7 @@ model Order {
   items              OrderItem[]
   history            OrderStatusHistory[]
   deliveryTask       DeliveryTask?
+  supportCases       SupportCase[]
   ledgerEntries      LedgerEntry[]
   @@index([merchantId, status, createdAt])
   @@index([customerId, createdAt])
@@ -396,4 +406,24 @@ model PasswordResetChallenge {
 
   @@index([userId, consumedAt])
   @@index([expiresAt])
+}
+
+
+/// Support cases are the durable boundary for limited support access.
+model SupportCase {
+  id           String            @id @default(uuid()) @db.Uuid
+  orderId      String            @db.Uuid
+  status       SupportCaseStatus @default(OPEN)
+  subject      String            @db.VarChar(160)
+  createdById  String            @db.Uuid
+  assignedToId String?           @db.Uuid
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  resolvedAt   DateTime?
+  order        Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  createdBy    User              @relation("SupportCaseCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  assignedTo   User?             @relation("SupportCaseAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([assignedToId, status, updatedAt])
+  @@index([orderId, status])
 }
