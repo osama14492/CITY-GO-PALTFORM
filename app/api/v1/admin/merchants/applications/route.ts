@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../../../../lib/db/prisma";
-import { resolveRequestActor } from "../../../../../backend/auth/request-actor";
-import { hasPermission } from "../../../../../backend/auth/authorization";
-import { authJson, getAuthHttpConfig } from "../../../../../backend/auth/http-boundary";
+import { prisma } from "../../../../../../lib/db/prisma";
+import { resolveRequestActor } from "../../../../../../backend/auth/request-actor";
+import { hasPermission } from "../../../../../../backend/auth/authorization";
+import { authJson, getAuthHttpConfig } from "../../../../../../backend/auth/http-boundary";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
