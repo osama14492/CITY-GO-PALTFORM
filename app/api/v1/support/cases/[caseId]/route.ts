@@ -37,9 +37,13 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ c
 
       if (action === "claim") {
         if (isAdmin) return { error: "INVALID_ACTION" as const };
-        if (current.assignedToId && current.assignedToId !== actor.userId) return { error: "CASE_ALREADY_ASSIGNED" as const };
-        const updated = await tx.supportCase.update({
-          where: { id: caseId }, data: { assignedToId: actor.userId, status: current.status === "OPEN" ? "IN_PROGRESS" : current.status },
+        const claimed = await tx.supportCase.updateMany({
+          where: { id: caseId, OR: [{ assignedToId: null }, { assignedToId: actor.userId }] },
+          data: { assignedToId: actor.userId, status: current.status === "OPEN" ? "IN_PROGRESS" : current.status },
+        });
+        if (claimed.count !== 1) return { error: "CASE_ALREADY_ASSIGNED" as const };
+        const updated = await tx.supportCase.findUniqueOrThrow({
+          where: { id: caseId },
           select: { id: true, status: true, assignedToId: true, updatedAt: true },
         });
         await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_CLAIMED", entityType: "SupportCase", entityId: caseId, metadata: {} } });
