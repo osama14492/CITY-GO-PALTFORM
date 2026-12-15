@@ -46,6 +46,7 @@ export default function MerchantReviewPage() {
   return <main dir="rtl" style={{ minHeight: "100vh", background: "#f5f7f5", color: "#102e36", padding: "30px 16px", fontFamily: "Arial,sans-serif" }}>
     <div style={{ maxWidth: 980, margin: "0 auto" }}>
       <a href="/workspace" style={{ color: "#147f78" }}>العودة لمساحة التشغيل</a>
+      <a href="/admin/merchants/operations" style={{ color: "#147f78", marginRight: 16 }}>إدارة المتاجر المعتمدة</a>
       <h1>طلبات انضمام التجار</h1>
       <p style={{ color: "#586a6e", lineHeight: 1.8 }}>هذه الشاشة مخصصة لمسؤول العمليات بعد تسجيل الدخول والتحقق من MFA. اعتماد الطلب يفعّل المتجر، والرفض يتطلب سبباً مسجلاً.</p>
       {notice && <p role="status" style={{ background: "#e9f7ef", padding: 12, borderRadius: 10 }}>{notice}</p>}
