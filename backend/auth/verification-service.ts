@@ -84,11 +84,21 @@ export async function consumeVerificationChallenge(
       });
       if (claimed.count !== 1) return { ok: false as const, code: "INVALID_OR_EXPIRED" as const };
 
-      const verifiedField = challenge.channel === "EMAIL" ? "emailVerifiedAt" : "phoneVerifiedAt";
-      const userUpdate = challenge.user.status === "PENDING"
-        ? { [verifiedField]: now, status: "ACTIVE" as const }
-        : { [verifiedField]: now };
-      await tx.user.update({ where: { id: challenge.user.id }, data: userUpdate });
+      if (challenge.channel === "EMAIL") {
+        await tx.user.update({
+          where: { id: challenge.user.id },
+          data: challenge.user.status === "PENDING"
+            ? { emailVerifiedAt: now, status: "ACTIVE" }
+            : { emailVerifiedAt: now },
+        });
+      } else {
+        await tx.user.update({
+          where: { id: challenge.user.id },
+          data: challenge.user.status === "PENDING"
+            ? { phoneVerifiedAt: now, status: "ACTIVE" }
+            : { phoneVerifiedAt: now },
+        });
+      }
       await tx.auditLog.create({
         data: {
           action: challenge.channel === "EMAIL" ? "CUSTOMER_EMAIL_VERIFIED" : "CUSTOMER_PHONE_VERIFIED",
