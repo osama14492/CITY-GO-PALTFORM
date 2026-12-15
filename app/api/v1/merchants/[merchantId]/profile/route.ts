@@ -58,8 +58,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ m
     return authJson({ error: "INVALID_INPUT" }, 400);
   }
 
-  const validUrl = (value: unknown) => value === null || value === "" || (typeof value === "string" && value.length <= 2048 && /^https:\/\//i.test(value) && !/[\\s<>]/.test(value));
-  const validHours = (value: unknown) => value === null || (Array.isArray(value) && value.length === 7 && value.every((day) => day && typeof day === "object" && typeof day.closed === "boolean" && (day.closed || (typeof day.open === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(day.open) && typeof day.close === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(day.close) && day.open !== day.close))));
+  const validUrl = (value: unknown) => value === null || value === "" || (typeof value === "string" && value.length <= 2048 && /^https:\/\//i.test(value) && !/[\s<>]/.test(value));
+  const validHours = (value: unknown) => value === null || (Array.isArray(value) && value.length === 7 && value.every((day) => day && typeof day === "object" && typeof day.closed === "boolean" && (day.closed || (typeof day.open === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(day.open) && typeof day.close === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(day.close) && day.open !== day.close))));
   if (Object.prototype.hasOwnProperty.call(input, "logoUrl") && !validUrl(input.logoUrl) || Object.prototype.hasOwnProperty.call(input, "coverUrl") && !validUrl(input.coverUrl) || Object.prototype.hasOwnProperty.call(input, "openingHours") && !validHours(input.openingHours)) return authJson({ error: "INVALID_STORE_SETTINGS" }, 400);
   let serviceAreaIds: string[] | undefined;
   if (Object.prototype.hasOwnProperty.call(input, "serviceAreaIds")) {
