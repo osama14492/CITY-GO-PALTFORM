@@ -45,3 +45,18 @@ test("MFA proof is signed, user-bound and short-lived", () => {
   assert.equal(proof.verifyMfaProof(token, "user-1", "test-secret-with-at-least-32-bytes", new Date(now.getTime() + 16 * 60_000)), false);
   assert.equal(proof.verifyMfaProof(token + ".extra", "user-1", "test-secret-with-at-least-32-bytes", now), false);
 });
+
+test("missing encryption configuration fails closed without throwing", async () => {
+  const previous = process.env.MFA_ENCRYPTION_KEY;
+  delete process.env.MFA_ENCRYPTION_KEY;
+  try {
+    const service = loadTs("../auth/mfa-totp-service.ts");
+    const unusedDatabase = {};
+    const enrollment = await service.startMfaEnrollment(unusedDatabase, "user-1");
+    assert.deepEqual(enrollment, { ok: false, code: "TEMPORARY_UNAVAILABLE" });
+    assert.equal(await service.verifyMfaCode(unusedDatabase, "user-1", "123456"), false);
+  } finally {
+    if (previous === undefined) delete process.env.MFA_ENCRYPTION_KEY;
+    else process.env.MFA_ENCRYPTION_KEY = previous;
+  }
+});
