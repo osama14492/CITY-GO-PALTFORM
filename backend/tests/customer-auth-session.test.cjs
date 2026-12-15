@@ -47,7 +47,8 @@ test("CSRF token is random, format checked and compared safely", () => {
   const token = cookies.createCsrfToken();
   assert.match(token, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(cookies.verifyCsrfToken(token, token), true);
-  assert.equal(cookies.verifyCsrfToken(token, token.slice(0, -1) + "A"), false);
+  const differentToken = token.slice(0, -1) + (token.endsWith("A") ? "B" : "A");
+  assert.equal(cookies.verifyCsrfToken(token, differentToken), false);
   assert.equal(cookies.verifyCsrfToken(token, null), false);
 });
 
