@@ -62,7 +62,7 @@ const rolePermissions: Record<AppRole, readonly Permission[]> = {
 };
 
 export function hasPermission(actor: AuthenticatedActor, permission: Permission): boolean {
-  if (!actor.userId || !Array.isArray(actor.roles)) return false;
+  if (!actor.userId || !actor.roles || actor.roles.length === 0) return false;
   const privilegedPermission =
     ((actor.roles.includes("OPERATIONS_ADMIN") || actor.roles.includes("FINANCE_ADMIN")) &&
       permission !== "catalog:read") ||
