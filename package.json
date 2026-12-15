@@ -11,7 +11,8 @@
     "postinstall": "prisma generate --schema backend/prisma/schema.prisma",
     "test:domain": "node --test backend/tests/*.test.cjs",
     "db:seed": "prisma db seed --schema backend/prisma/schema.prisma",
-    "test:integration": "node --test backend/tests/*.integration.cjs"
+    "test:integration": "node --test backend/tests/*.integration.cjs",
+    "prebuild": "prisma generate --schema backend/prisma/schema.prisma"
   },
   "dependencies": {
     "next": "15.5.29",
@@ -31,5 +32,10 @@
   },
   "overrides": {
     "postcss": "8.5.23"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.1": true,
+    "prisma@6.19.1": true,
+    "@prisma/engines@6.19.1": true
   }
 }
