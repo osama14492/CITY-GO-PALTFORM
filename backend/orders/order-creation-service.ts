@@ -87,6 +87,10 @@ export async function createOrder(
           select: { id: true, area: true, city: true, latitude: true, longitude: true },
         });
         if (!address) return failed("ADDRESS_NOT_FOUND", 404);
+        // Never silently fall back to city/area text for a point-in-polygon decision.
+        if (address.latitude === null || address.longitude === null) {
+          return failed("DELIVERY_ADDRESS_LOCATION_REQUIRED", 422);
+        }
       }
 
       const products = await tx.product.findMany({
