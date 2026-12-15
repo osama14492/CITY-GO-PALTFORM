@@ -3,6 +3,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 const ACCESS_COOKIE = "citygo_access";
 const REFRESH_COOKIE = "citygo_refresh";
 const CSRF_COOKIE = "citygo_csrf";
+const MFA_COOKIE = "citygo_mfa";
 const ACCESS_MAX_AGE = 10 * 60;
 const REFRESH_MAX_AGE = 30 * 24 * 60 * 60;
 
@@ -56,7 +57,16 @@ export function buildSessionCookies(session: {
     cookie(ACCESS_COOKIE, session.accessToken, ACCESS_MAX_AGE, true),
     cookie(REFRESH_COOKIE, session.refreshToken, REFRESH_MAX_AGE, true),
     cookie(CSRF_COOKIE, session.csrfToken, REFRESH_MAX_AGE, false),
+    clearMfaProofCookie(),
   ];
+}
+
+export function buildMfaProofCookie(proof: string): string {
+  return cookie(MFA_COOKIE, proof, 15 * 60, true);
+}
+
+export function clearMfaProofCookie(): string {
+  return cookie(MFA_COOKIE, "", 0, true);
 }
 
 export function clearSessionCookies(): string[] {
@@ -64,5 +74,6 @@ export function clearSessionCookies(): string[] {
     cookie(ACCESS_COOKIE, "", 0, true),
     cookie(REFRESH_COOKIE, "", 0, true),
     cookie(CSRF_COOKIE, "", 0, false),
+    clearMfaProofCookie(),
   ];
 }

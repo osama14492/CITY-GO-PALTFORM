@@ -1,7 +1,10 @@
 import { APP_ROLES, permissionsForMerchantRole, type AppRole, type AuthenticatedActor } from "./authorization";
 import { verifyAccessToken } from "./access-token";
+import { verifyMfaProof } from "./mfa-proof";
+import type { PrismaClient } from "@prisma/client";
 
 const ACCESS_COOKIE_NAME = "citygo_access";
+const MFA_COOKIE_NAME = "citygo_mfa";
 
 export function readUniqueCookie(cookieHeader: string | null, name: string): string | null {
   if (!cookieHeader || !name || /[=;\s]/.test(name)) return null;
@@ -16,18 +19,7 @@ export function readUniqueCookie(cookieHeader: string | null, name: string): str
   }
 }
 
-export interface RequestActorDatabase {
-  user: {
-    findUnique(args: unknown): Promise<{
-      id: string;
-      status: string;
-      roles: Array<{ role: { code: string } }>;
-      merchantMemberships: Array<{ merchantId: string; memberRole: string; merchant: { status: string } }>;
-      assignedSupportCases: Array<{ orderId: string }>;
-      driver: { id: string; status: string } | null;
-    } | null>;
-  };
-}
+type RequestActorDatabase = Pick<PrismaClient, "user">;
 
 /**
  * Resolves identity from a signed HttpOnly cookie, then reloads all roles and
@@ -42,6 +34,7 @@ export async function resolveRequestActor(
 ): Promise<AuthenticatedActor | null> {
   const rawToken = readUniqueCookie(request.headers.get("cookie"), ACCESS_COOKIE_NAME);
   const claims = verifyAccessToken(rawToken, secret, { now });
+  const rawMfaProof = readUniqueCookie(request.headers.get("cookie"), MFA_COOKIE_NAME);
   if (!claims) return null;
 
   try {
@@ -58,6 +51,7 @@ export async function resolveRequestActor(
           where: { status: { in: ["OPEN", "IN_PROGRESS"] } },
           select: { orderId: true },
         },
+        mfaCredential: { select: { enabledAt: true } },
         driver: { select: { id: true, status: true } },
       },
     });
@@ -86,8 +80,8 @@ export async function resolveRequestActor(
       merchantPermissions,
       supportCaseOrderIds: [...new Set(user.assignedSupportCases.map((item) => item.orderId))],
       ...(driverProfileId ? { driverProfileId } : {}),
-      // MFA must be verified by a dedicated server-side challenge flow.
-      mfaVerified: false,
+      // Accept only a short-lived server-signed proof while the database credential remains enabled.
+      mfaVerified: Boolean(user.mfaCredential?.enabledAt && verifyMfaProof(rawMfaProof, user.id, secret, now)),
     };
   } catch {
     // Authentication fails closed if identity or authorization data is unavailable.
