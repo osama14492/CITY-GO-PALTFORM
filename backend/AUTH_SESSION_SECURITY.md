@@ -1,6 +1,6 @@
 # CITY GO authentication and session security contract
 
-Status: customer login, refresh, and logout HTTP routes are implemented. Account verification and password recovery services are implemented internally, but public delivery endpoints remain disabled until providers and production database migrations are configured.
+Status: customer login, refresh, logout, and TOTP MFA enrollment/verification routes are implemented. Account verification and password recovery services are implemented internally, but public delivery endpoints remain disabled until providers and production database migrations are configured.
 
 ## Token rules
 
@@ -31,3 +31,13 @@ The Prisma schema now contains `RefreshToken`, which stores hashes and revocatio
 ## Launch blockers
 
 Authentication must not be considered production-ready until reviewed baseline and additive migrations are applied to staging, provider delivery is configured and tested, PostgreSQL integration tests pass, MFA enrollment/recovery and monitoring are implemented, and the trusted reverse-proxy configuration is verified.
+
+## Multi-factor authentication
+
+- TOTP uses RFC 6238, SHA-1, six digits and a 30-second period.
+- Encrypt TOTP seeds at rest with AES-256-GCM using `MFA_ENCRYPTION_KEY` (base64, exactly 32 random bytes). Store this key only in the deployment secret manager.
+- Store recovery-code hashes only; reveal each recovery code once and consume it atomically.
+- Enforce persistent rate limits on enrollment confirmation and step-up verification. Claim TOTP time steps atomically to prevent replay.
+- The request actor accepts a signed, user-bound 15-minute MFA proof only while the credential remains enabled in PostgreSQL. Login and refresh clear stale proofs; logout clears the proof with the session.
+- MFA disable/reset and lost-device recovery are not implemented. Use an audited manual identity-verification process until that workflow exists.
+
