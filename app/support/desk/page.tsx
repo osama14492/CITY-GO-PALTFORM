@@ -153,7 +153,7 @@ export default function SupportDeskPage() {
           <div className="live-product-form-actions"><button type="submit" disabled={busy || !draft.trim()}>إرسال الرد</button></div>
         </form>}
         <div className="live-order-actions">
-          <button type="button" disabled={busy || (!isAdmin && active.assignedToId !== undefined && active.assignedToId !== null)} onClick={() => void action(active.id, { action: "status", status: "IN_PROGRESS" })}>قيد المتابعة</button>
+          <button type="button" disabled={busy || (!isAdmin && !active.assignedToId)} onClick={() => void action(active.id, { action: "status", status: "IN_PROGRESS" })}>قيد المتابعة</button>
           <button type="button" disabled={busy || (!isAdmin && active.assignedToId !== undefined && active.assignedToId !== null)} onClick={() => void action(active.id, { action: "status", status: "RESOLVED" })}>تم الحل</button>
           <button type="button" disabled={busy || !isAdmin} onClick={() => void action(active.id, { action: "status", status: "CLOSED" })}>إغلاق الحالة</button>
         </div>
