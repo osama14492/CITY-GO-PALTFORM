@@ -30,12 +30,12 @@ export default function AdminBootstrapPage() {
           BOOTSTRAP_NOT_CONFIGURED: "بريد المسؤول غير مضبوط في Railway.",
           RATE_LIMITED: "تم تجاوز محاولات اختبار البريد. انتظر ساعة قبل المحاولة مجدداً.",
           TEMPORARY_UNAVAILABLE: "الخدمة غير متاحة مؤقتاً.",
-          EMAIL_DELIVERY_FAILED: "فشل إرسال البريد. راجع إعدادات Gmail SMTP في Railway.",
+          EMAIL_DELIVERY_FAILED: "فشل إرسال البريد عبر Resend. راجع مفتاح API وعنوان المرسل الموثّق في Railway.",
         };
         throw new Error(messages[code] ?? "تعذر اختبار البريد. رمز الخطأ: " + code);
       }
       setSuccess(true);
-      setMessage("تم قبول إرسال رسالة الاختبار إلى بريد المسؤول. افحص الوارد والرسائل غير المرغوب فيها. لم يتم إنشاء حساب أو تغيير بيانات.");
+      setMessage("تم قبول رسالة الاختبار من Resend إلى بريد المسؤول. افحص الوارد والرسائل غير المرغوب فيها. لم يتم إنشاء حساب أو تغيير بيانات.");
       setToken("");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "تعذر اختبار البريد.");
