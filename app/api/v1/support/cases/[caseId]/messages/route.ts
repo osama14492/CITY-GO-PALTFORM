@@ -17,9 +17,7 @@ async function access(caseId: string, actor: AuthenticatedActor) {
   if (!item) return { item: null, allowed: false };
   const customer = actor.roles.includes("CUSTOMER") && item.createdById === actor.userId;
   const support = actor.roles.includes("SUPPORT") && item.assignedToId === actor.userId;
-  const admin = actor.roles.includes("OPERATIONS_ADMIN") && actor.mfaVerified && hasPermission(
-    { ...actor, merchantIds: [], mfaVerified: actor.mfaVerified } as never, "support:manage"
-  );
+  const admin = actor.roles.includes("OPERATIONS_ADMIN") && hasPermission(actor, "support:manage");
   return { item, allowed: customer || support || admin };
 }
 
