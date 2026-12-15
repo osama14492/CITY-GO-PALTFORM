@@ -96,7 +96,7 @@ export default function Home() {
           <h1>{t("مدينتك كلها،", "Your city,")}<br /><em>{t("في تطبيق واحد.", "all in one app.")}</em></h1>
           <p>{t("طعامك، احتياجاتك، متاجرك وخدماتك اليومية — تجربة واحدة بسيطة تجمع المدينة.", "Food, daily essentials, local stores and useful services — one simple experience for the whole city.")}</p>
           <div className="hero-actions">
-            <a className="primary-btn" href="#services">{t("اكتشف الخدمات", "Explore services")} <span>↙</span></a>
+            <a className="primary-btn" href="/store">{t("اكتشف الخدمات", "Explore services")} <span>↙</span></a>
             <a className="text-btn" href="#how">{t("اعرف أكثر", "Learn more")} <span>←</span></a>
           </div>
           <div className="hero-note"><span className="pulse" /> {t("نبدأ من الغردقة، البحر الأحمر", "Launching from Hurghada, Red Sea")}</div>
