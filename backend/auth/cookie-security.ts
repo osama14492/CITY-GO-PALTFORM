@@ -57,6 +57,7 @@ export function buildSessionCookies(session: {
     cookie(ACCESS_COOKIE, session.accessToken, ACCESS_MAX_AGE, true),
     cookie(REFRESH_COOKIE, session.refreshToken, REFRESH_MAX_AGE, true),
     cookie(CSRF_COOKIE, session.csrfToken, REFRESH_MAX_AGE, false),
+    clearMfaProofCookie(),
   ];
 }
 
