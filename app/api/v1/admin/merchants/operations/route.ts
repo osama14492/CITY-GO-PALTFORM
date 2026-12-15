@@ -23,22 +23,21 @@ export async function GET(request: NextRequest) {
   if (!["ALL", "ACTIVE", "PAUSED"].includes(rawStatus)) return authJson({ error: "INVALID_STATUS" }, 400);
   try {
     const merchants = await prisma.merchant.findMany({
-      where: rawStatus === "ALL" ? { status: { in: ["ACTIVE", "PAUSED"] } } : { status: rawStatus },
+      where: rawStatus === "ALL"
+        ? { status: { in: ["ACTIVE", "PAUSED"] } }
+        : { status: rawStatus as "ACTIVE" | "PAUSED" },
       orderBy: [{ updatedAt: "desc" }, { displayName: "asc" }],
       take: 200,
       select: {
         id: true, legalName: true, displayName: true, slug: true, phone: true, status: true,
         logoUrl: true, coverUrl: true, updatedAt: true,
-        members: { where: { memberRole: "OWNER" }, take: 1, select: { user: { select: { displayName: true, email: true } } } },
-        serviceAreas: { where: { isActive: true }, select: { id: true, name: true, city: true } },
-        _count: { select: { products: true, orders: true } },
       },
     });
     return authJson({ merchants: merchants.map((m) => ({
       id: m.id, legalName: m.legalName, displayName: m.displayName, slug: m.slug,
       phone: m.phone, status: m.status, logoUrl: m.logoUrl, coverUrl: m.coverUrl,
-      updatedAt: m.updatedAt.toISOString(), owner: m.members[0]?.user ?? null,
-      serviceAreas: m.serviceAreas, productCount: m._count.products, orderCount: m._count.orders,
+      updatedAt: m.updatedAt.toISOString(), owner: null, serviceAreas: [],
+      productCount: 0, orderCount: 0,
     })) });
   } catch {
     return authJson({ error: "MERCHANT_OPERATIONS_UNAVAILABLE" }, 503);
