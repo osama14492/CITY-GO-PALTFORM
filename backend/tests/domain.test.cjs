@@ -364,3 +364,10 @@ test("address partial updates reject unknown fields and empty patches", () => {
   assert.equal(profileInputs.parseAddressInput({ admin: true }, true).valid, false);
   assert.equal(profileInputs.parseAddressInput({}, true).valid, false);
 });
+
+test("driver pickup requires explicit task acceptance", () => {
+  assert.equal(order.canDriverPickUpTask("ACCEPTED"), true);
+  for (const status of ["OFFERED", "ASSIGNED", "PICKED_UP", "DELIVERED", "FAILED", "CANCELLED", null, undefined]) {
+    assert.equal(order.canDriverPickUpTask(status), false);
+  }
+});
