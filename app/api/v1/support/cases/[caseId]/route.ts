@@ -1,0 +1,91 @@
+import { NextRequest } from "next/server";
+import { prisma } from "../../../../../../../lib/db/prisma";
+import { resolveRequestActor, readUniqueCookie } from "../../../../../../../backend/auth/request-actor";
+import { hasPermission } from "../../../../../../../backend/auth/authorization";
+import { verifyCsrfToken } from "../../../../../../../backend/auth/cookie-security";
+import { authJson, getAuthHttpConfig, hasTrustedOrigin } from "../../../../../../../backend/auth/http-boundary";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function PATCH(request: NextRequest, context: { params: Promise<{ caseId: string }> }) {
+  const config = getAuthHttpConfig();
+  if (!config) return authJson({ error: "AUTH_NOT_CONFIGURED" }, 503);
+  if (!hasTrustedOrigin(request, config.allowedOrigins)) return authJson({ error: "UNTRUSTED_ORIGIN" }, 403);
+  if (!verifyCsrfToken(readUniqueCookie(request.headers.get("cookie"), "citygo_csrf"), request.headers.get("x-csrf-token"))) {
+    return authJson({ error: "CSRF_INVALID" }, 403);
+  }
+  const actor = await resolveRequestActor(request, prisma, config.accessSecret);
+  if (!actor) return authJson({ error: "UNAUTHENTICATED" }, 401);
+  if (!hasPermission(actor, "support:manage")) return authJson({ error: actor.roles.includes("OPERATIONS_ADMIN") ? "MFA_REQUIRED" : "FORBIDDEN" }, 403);
+
+  const { caseId } = await context.params;
+  if (!UUID.test(caseId)) return authJson({ error: "INVALID_CASE_ID" }, 400);
+  let body: unknown;
+  try { body = await request.json(); } catch { return authJson({ error: "INVALID_JSON" }, 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return authJson({ error: "INVALID_INPUT" }, 400);
+  const input = body as Record<string, unknown>;
+  const isAdmin = actor.roles.includes("OPERATIONS_ADMIN");
+  const action = input.action;
+
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const current = await tx.supportCase.findUnique({ where: { id: caseId }, select: { id: true, status: true, assignedToId: true } });
+      if (!current) return { error: "CASE_NOT_FOUND" as const };
+      if (!isAdmin && current.assignedToId && current.assignedToId !== actor.userId) return { error: "CASE_NOT_ASSIGNED" as const };
+
+      if (action === "claim") {
+        if (isAdmin) return { error: "INVALID_ACTION" as const };
+        if (current.assignedToId && current.assignedToId !== actor.userId) return { error: "CASE_ALREADY_ASSIGNED" as const };
+        const updated = await tx.supportCase.update({
+          where: { id: caseId }, data: { assignedToId: actor.userId, status: current.status === "OPEN" ? "IN_PROGRESS" : current.status },
+          select: { id: true, status: true, assignedToId: true, updatedAt: true },
+        });
+        await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_CLAIMED", entityType: "SupportCase", entityId: caseId, metadata: {} } });
+        return { updated };
+      }
+
+      if (action === "assign") {
+        if (!isAdmin) return { error: "FORBIDDEN" as const };
+        const assigneeId = typeof input.assigneeId === "string" ? input.assigneeId : "";
+        if (assigneeId && !UUID.test(assigneeId)) return { error: "INVALID_ASSIGNEE" as const };
+        if (assigneeId) {
+          const eligible = await tx.user.findFirst({
+            where: { id: assigneeId, status: "ACTIVE", roles: { some: { role: { code: "SUPPORT" } } } },
+            select: { id: true },
+          });
+          if (!eligible) return { error: "SUPPORT_AGENT_NOT_FOUND" as const };
+        }
+        const updated = await tx.supportCase.update({
+          where: { id: caseId }, data: { assignedToId: assigneeId || null },
+          select: { id: true, status: true, assignedToId: true, updatedAt: true },
+        });
+        await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_ASSIGNED", entityType: "SupportCase", entityId: caseId, metadata: { assigneeId: assigneeId || null } } });
+        return { updated };
+      }
+
+      if (action === "status") {
+        const nextStatus = input.status;
+        if (!["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"].includes(String(nextStatus))) return { error: "INVALID_STATUS" as const };
+        if (!isAdmin && current.assignedToId !== actor.userId) return { error: "CLAIM_CASE_FIRST" as const };
+        const updated = await tx.supportCase.update({
+          where: { id: caseId },
+          data: { status: nextStatus as "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED", resolvedAt: nextStatus === "RESOLVED" || nextStatus === "CLOSED" ? new Date() : null },
+          select: { id: true, status: true, assignedToId: true, updatedAt: true, resolvedAt: true },
+        });
+        await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_STATUS_CHANGED", entityType: "SupportCase", entityId: caseId, metadata: { status: nextStatus } } });
+        return { updated };
+      }
+      return { error: "INVALID_ACTION" as const };
+    });
+    if ("error" in result) {
+      const code = result.error;
+      const status = code === "CASE_NOT_FOUND" ? 404 : code === "INVALID_ACTION" || code === "INVALID_STATUS" || code === "INVALID_ASSIGNEE" ? 400 : code === "CASE_ALREADY_ASSIGNED" ? 409 : 403;
+      return authJson({ error: code }, status);
+    }
+    return authJson({ case: { ...result.updated, updatedAt: result.updated.updatedAt.toISOString(), ...("resolvedAt" in result.updated ? { resolvedAt: result.updated.resolvedAt?.toISOString() ?? null } : {}) } });
+  } catch {
+    return authJson({ error: "SUPPORT_CASE_UPDATE_UNAVAILABLE" }, 503);
+  }
+}
