@@ -37,6 +37,7 @@ const inputs = loadTs("../auth/auth-input.ts");
 const sessions = loadTs("../auth/session-policy.ts");
 const tokenCrypto = loadTs("../auth/refresh-token-crypto.ts", { "./session-policy": sessions });
 const idempotency = loadTs("../orders/idempotency-policy.ts");
+const profileInputs = loadTs("../profile/profile-input.ts", { "../auth/auth-input": inputs });
 
 const targetOrder = {
   id: "order-1",
@@ -314,4 +315,52 @@ test("merchant membership roles grant only their explicit tenant permissions", (
   assert.equal(auth.hasMerchantPermission(viewer, "merchant-1", "orders:read"), true);
   assert.equal(auth.hasMerchantPermission(viewer, "merchant-2", "orders:read"), false);
   assert.deepEqual(auth.permissionsForMerchantRole("UNKNOWN"), []);
+});
+
+
+test("self-profile permission is available to every role and privileged admins require MFA", () => {
+  for (const role of auth.APP_ROLES.filter((value) => value !== "OPERATIONS_ADMIN" && value !== "FINANCE_ADMIN")) {
+    assert.equal(auth.hasPermission(actor({ roles: [role] }), "profile:write:self"), true);
+  }
+  assert.equal(auth.hasPermission(actor({ roles: ["OPERATIONS_ADMIN"] }), "profile:write:self"), false);
+  assert.equal(auth.hasPermission(actor({ roles: ["OPERATIONS_ADMIN"], mfaVerified: true }), "profile:write:self"), true);
+  assert.equal(auth.hasPermission(actor({ roles: ["FINANCE_ADMIN"], mfaVerified: true }), "profile:write:self"), true);
+});
+
+test("profile patch accepts display name only and rejects contact changes before verification workflow", () => {
+  assert.deepEqual(profileInputs.parseProfilePatch({ displayName: "  Osama   Ashraf " }), {
+    valid: true, value: { displayName: "Osama Ashraf" },
+  });
+  assert.equal(profileInputs.parseProfilePatch({ displayName: "<script>" }).valid, false);
+  assert.equal(profileInputs.parseProfilePatch({ email: "new@example.com" }).valid, false);
+  assert.equal(profileInputs.parseProfilePatch({ displayName: "Valid Name", phone: "+201012345678" }).valid, false);
+});
+
+test("address creation normalizes Egyptian phone and validates coordinates", () => {
+  const valid = profileInputs.parseAddressInput({
+    label: "Home", recipient: "Osama Ashraf", phone: "010 1234 5678",
+    addressLine: "Building 10, Street 5", area: "Sheraton", city: "Hurghada",
+    latitude: 27.2, longitude: 33.8,
+  });
+  assert.equal(valid.valid, true);
+  assert.equal(valid.value.phone, "+201012345678");
+  assert.equal(profileInputs.parseAddressInput({
+    recipient: "Osama", phone: "123", addressLine: "Main street 5", area: "Sheraton",
+  }).valid, false);
+  assert.deepEqual(profileInputs.parseAddressInput({
+    recipient: "Osama", phone: "01012345678", addressLine: "Main street 5", area: "Sheraton",
+    latitude: 27.2,
+  }), { valid: false, reason: "INVALID_COORDINATES" });
+  assert.deepEqual(profileInputs.parseAddressInput({
+    recipient: "Osama", phone: "01012345678", addressLine: "Main street 5", area: "Sheraton",
+    latitude: 91, longitude: 33.8,
+  }), { valid: false, reason: "INVALID_COORDINATES" });
+});
+
+test("address partial updates reject unknown fields and empty patches", () => {
+  assert.deepEqual(profileInputs.parseAddressInput({ area: "Sakala" }, true), {
+    valid: true, value: { area: "Sakala" },
+  });
+  assert.equal(profileInputs.parseAddressInput({ admin: true }, true).valid, false);
+  assert.equal(profileInputs.parseAddressInput({}, true).valid, false);
 });
