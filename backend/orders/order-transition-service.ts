@@ -4,6 +4,7 @@ import { hasMerchantPermission, hasPermission } from "../auth/authorization";
 import {
   authorizeOrderTransitionActor,
   validateOrderTransitionRequest,
+  canDriverPickUpTask,
 } from "./order-rules";
 
 export type TransitionOrderCommand = {
@@ -54,6 +55,13 @@ export async function transitionOrder(
       });
       if (!authorization.allowed) {
         return { ok: false, code: authorization.reason } as const;
+      }
+      if (
+        authorization.transitionActor === "DRIVER" &&
+        command.to === "PICKED_UP" &&
+        !canDriverPickUpTask(current.deliveryTask?.status)
+      ) {
+        return { ok: false, code: "INVALID_TRANSITION" } as const;
       }
 
       const permission = authorization.transitionActor === "CUSTOMER"
