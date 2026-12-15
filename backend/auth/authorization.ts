@@ -145,7 +145,7 @@ export function resolveOrderReadScope(
 
   const hasScopedRole = actor.roles.some((role) =>
     role === "CUSTOMER" || role === "MERCHANT_OWNER" ||
-    role === "MERCHANT_STAFF" || role === "DRIVER"
+    role === "MERCHANT_STAFF" || role === "DRIVER" || role === "SUPPORT"
   );
   return hasScopedRole
     ? { allowed: false, reason: "NOT_OWNER" }
