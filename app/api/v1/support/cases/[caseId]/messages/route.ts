@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../../../../../../../lib/db/prisma";
-import { resolveRequestActor, readUniqueCookie } from "../../../../../../../../backend/auth/request-actor";
-import { hasPermission, type AuthenticatedActor } from "../../../../../../../../backend/auth/authorization";
-import { verifyCsrfToken } from "../../../../../../../../backend/auth/cookie-security";
-import { authJson, getAuthHttpConfig, hasTrustedOrigin } from "../../../../../../../../backend/auth/http-boundary";
+import { prisma } from "../../../../../../../lib/db/prisma";
+import { resolveRequestActor, readUniqueCookie } from "../../../../../../../backend/auth/request-actor";
+import { hasPermission, type AuthenticatedActor } from "../../../../../../../backend/auth/authorization";
+import { verifyCsrfToken } from "../../../../../../../backend/auth/cookie-security";
+import { authJson, getAuthHttpConfig, hasTrustedOrigin } from "../../../../../../../backend/auth/http-boundary";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
