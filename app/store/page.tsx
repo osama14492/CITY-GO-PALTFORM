@@ -111,7 +111,11 @@ export default function StorePage() {
   }
 
   async function checkout() {
-    if (!catalog || cart.length === 0 || mixedCurrency) return;\n    if (fulfillmentType === "DELIVERY" && (!selectedAddressId || !addresses.some((address) => address.id === selectedAddressId && address.latitude !== null && address.longitude !== null))) {\n      setNotice(t("اختر عنواناً محفوظاً يحتوي على موقع جغرافي دقيق، أو أضف موقعك من صفحة حسابي.", "Choose a saved address with GPS coordinates, or add your location from My Account."));\n      return;\n    }
+    if (!catalog || cart.length === 0 || mixedCurrency) return;
+    if (fulfillmentType === "DELIVERY" && (!selectedAddressId || !addresses.some((address) => address.id === selectedAddressId && address.latitude !== null && address.longitude !== null))) {
+      setNotice(t("اختر عنواناً محفوظاً يحتوي على موقع جغرافي دقيق، أو أضف موقعك من صفحة حسابي.", "Choose a saved address with GPS coordinates, or add your location from My Account."));
+      return;
+    }
     setBusy(true);
     setNotice("");
     try {
