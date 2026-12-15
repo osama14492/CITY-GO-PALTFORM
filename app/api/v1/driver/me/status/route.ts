@@ -1,11 +1,11 @@
 import { NextRequest } from "next/server";
-import { prisma } from "../../../../../../../lib/db/prisma";
-import { resolveRequestActor, readUniqueCookie } from "../../../../../../../backend/auth/request-actor";
-import { verifyCsrfToken } from "../../../../../../../backend/auth/cookie-security";
+import { prisma } from "../../../../../../lib/db/prisma";
+import { resolveRequestActor, readUniqueCookie } from "../../../../../../backend/auth/request-actor";
+import { verifyCsrfToken } from "../../../../../../backend/auth/cookie-security";
 import {
   applyAuthRateLimits, authJson, getAuthHttpConfig, hasTrustedOrigin, trustedClientIp,
-} from "../../../../../../../backend/auth/http-boundary";
-import { changeDriverAvailability } from "../../../../../../../backend/orders/driver-availability-service";
+} from "../../../../../../backend/auth/http-boundary";
+import { changeDriverAvailability } from "../../../../../../backend/orders/driver-availability-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
