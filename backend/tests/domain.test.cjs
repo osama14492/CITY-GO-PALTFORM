@@ -401,3 +401,35 @@ test("merchant product patch is partial but rejects unknown, empty and unsafe fi
   assert.equal(productInputs.parseMerchantProductInput({ nameEn: "<script>" }, true).valid, false);
   assert.equal(productInputs.parseMerchantProductInput({ status: "DELETED" }, true).valid, false);
 });
+
+const driverAvailability = loadTs("../orders/driver-availability-policy.ts");
+
+test("drivers can go online and offline only when no active delivery is held", () => {
+  assert.deepEqual(driverAvailability.evaluateDriverAvailabilityChange({
+    currentStatus: "OFFLINE", targetStatus: "AVAILABLE", hasActiveTask: false,
+  }), { allowed: true, idempotent: false });
+  assert.deepEqual(driverAvailability.evaluateDriverAvailabilityChange({
+    currentStatus: "AVAILABLE", targetStatus: "OFFLINE", hasActiveTask: false,
+  }), { allowed: true, idempotent: false });
+  assert.deepEqual(driverAvailability.evaluateDriverAvailabilityChange({
+    currentStatus: "AVAILABLE", targetStatus: "OFFLINE", hasActiveTask: true,
+  }), { allowed: false, reason: "ACTIVE_TASK_EXISTS" });
+});
+
+test("busy, suspended and invalid driver status transitions fail closed", () => {
+  assert.deepEqual(driverAvailability.evaluateDriverAvailabilityChange({
+    currentStatus: "BUSY", targetStatus: "OFFLINE", hasActiveTask: false,
+  }), { allowed: false, reason: "DRIVER_BUSY" });
+  assert.deepEqual(driverAvailability.evaluateDriverAvailabilityChange({
+    currentStatus: "SUSPENDED", targetStatus: "AVAILABLE", hasActiveTask: false,
+  }), { allowed: false, reason: "INVALID_CURRENT_STATUS" });
+  assert.deepEqual(driverAvailability.evaluateDriverAvailabilityChange({
+    currentStatus: "OFFLINE", targetStatus: "SUSPENDED", hasActiveTask: false,
+  }), { allowed: false, reason: "INVALID_TARGET" });
+});
+
+test("driver availability changes are idempotent when already in requested state", () => {
+  assert.deepEqual(driverAvailability.evaluateDriverAvailabilityChange({
+    currentStatus: "AVAILABLE", targetStatus: "AVAILABLE", hasActiveTask: true,
+  }), { allowed: true, idempotent: true });
+});

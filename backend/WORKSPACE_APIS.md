@@ -10,6 +10,7 @@ All routes require a valid server-issued access session. Identity, roles, mercha
 
 ## Driver
 - GET /api/v1/driver/me — the signed-in driver's profile and availability status.
+- PATCH /api/v1/driver/me/status — allows the authenticated driver to switch only between AVAILABLE and OFFLINE. BUSY and SUSPENDED cannot be set by the driver. Going OFFLINE is blocked while an ASSIGNED, ACCEPTED or PICKED_UP delivery task remains active. The change is transactional, audited, CSRF/origin protected and rate-limited.
 - GET /api/v1/driver/tasks?status=ASSIGNED|ACCEPTED|PICKED_UP — only tasks assigned to the authenticated driver's database profile. Defaults to all active task states and is capped at 50 records. Delivery contact/address details are returned only for the assigned driver's tasks.
 - POST /api/v1/driver/tasks/:taskId/accept — accepts only a task already assigned to the authenticated driver profile. The operation is transactional, rate-limited, CSRF/origin protected, audited and safely repeatable, with its acceptance timestamp persisted. It does not change the order status; the driver separately marks pickup through the order status endpoint.
 
