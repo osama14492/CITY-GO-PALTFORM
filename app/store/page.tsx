@@ -1,5 +1,7 @@
 "use client";
 
+import "./store.css";
+
 import { useEffect, useMemo, useState } from "react";
 
 type Merchant = { id: string; displayName: string; slug: string };
