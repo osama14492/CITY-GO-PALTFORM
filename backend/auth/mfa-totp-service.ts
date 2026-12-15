@@ -94,13 +94,14 @@ export type MfaEnrollmentResult =
 export async function startMfaEnrollment(
   database: PrismaClient,
   userId: string,
-  key = encryptionKeyFromEnv(),
+  key?: Buffer,
 ): Promise<MfaEnrollmentResult> {
   try {
+    const encryptionKey = key ?? encryptionKeyFromEnv();
     const current = await database.mfaCredential.findUnique({ where: { userId } });
     if (current?.enabledAt) return { ok: false, code: "ALREADY_ENABLED" };
     const secret = encodeBase32(randomBytes(20));
-    const encrypted = encryptSecret(secret, key);
+    const encrypted = encryptSecret(secret, encryptionKey);
     if (current) {
       await database.mfaCredential.update({
         where: { userId },
@@ -127,14 +128,15 @@ export async function confirmMfaEnrollment(
   database: PrismaClient,
   userId: string,
   code: unknown,
-  key = encryptionKeyFromEnv(),
+  key?: Buffer,
   now: Date = new Date(),
 ): Promise<MfaConfirmResult> {
   try {
+    const encryptionKey = key ?? encryptionKeyFromEnv();
     const credential = await database.mfaCredential.findUnique({ where: { userId } });
     if (!credential) return { ok: false, code: "ENROLLMENT_NOT_FOUND" };
     if (credential.enabledAt) return { ok: false, code: "ALREADY_ENABLED" };
-    const secret = decryptSecret(credential.secretCiphertext, key);
+    const secret = decryptSecret(credential.secretCiphertext, encryptionKey);
     const step = matchingTotpStep(secret, code, now);
     if (step === null) return { ok: false, code: "INVALID_CODE" };
     const recoveryCodes = createRecoveryCodes();
@@ -161,14 +163,15 @@ export async function verifyMfaCode(
   database: PrismaClient,
   userId: string,
   code: unknown,
-  key = encryptionKeyFromEnv(),
+  key?: Buffer,
   now: Date = new Date(),
 ): Promise<boolean> {
   if (typeof code !== "string" || code.length < 6 || code.length > 32) return false;
   try {
+    const encryptionKey = key ?? encryptionKeyFromEnv();
     const credential = await database.mfaCredential.findUnique({ where: { userId } });
     if (!credential?.enabledAt) return false;
-    const secret = decryptSecret(credential.secretCiphertext, key);
+    const secret = decryptSecret(credential.secretCiphertext, encryptionKey);
     const step = matchingTotpStep(secret, code, now);
     if (step !== null) {
       const claimed = await database.mfaCredential.updateMany({
