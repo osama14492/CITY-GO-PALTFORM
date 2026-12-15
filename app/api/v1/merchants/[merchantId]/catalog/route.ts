@@ -22,6 +22,10 @@ export async function GET(
         id: true,
         displayName: true,
         slug: true,
+        logoUrl: true,
+        coverUrl: true,
+        openingHours: true,
+        serviceAreas: { where: { isActive: true }, select: { id: true, name: true, city: true } },
         products: {
           where: { status: "ACTIVE" },
           select: {
@@ -49,7 +53,7 @@ export async function GET(
     }
 
     return NextResponse.json({
-      merchant: { id: merchant.id, displayName: merchant.displayName, slug: merchant.slug },
+      merchant: { id: merchant.id, displayName: merchant.displayName, slug: merchant.slug, logoUrl: merchant.logoUrl, coverUrl: merchant.coverUrl, openingHours: merchant.openingHours, serviceAreas: merchant.serviceAreas },
       categories: [...categories.values()].sort((a, b) => a.sortOrder - b.sortOrder || a.nameEn.localeCompare(b.nameEn)),
       products: merchant.products.map(({ priceMinor, ...product }) => ({
         ...product,

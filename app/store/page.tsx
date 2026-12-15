@@ -4,14 +4,14 @@ import "./store.css";
 
 import { useEffect, useMemo, useState } from "react";
 
-type Merchant = { id: string; displayName: string; slug: string };
+type Merchant = { id: string; displayName: string; slug: string; logoUrl?: string | null };
 type Category = { id: string; nameAr: string; nameEn: string; sortOrder: number };
 type Product = {
   id: string; categoryId: string | null; nameAr: string; nameEn: string;
   description: string | null; priceMinor: string; currency: string;
 };
 type CartLine = { product: Product; quantity: number };
-type Catalog = { merchant: Merchant; categories: Category[]; products: Product[] };
+type Catalog = { merchant: Merchant & { coverUrl?: string | null; openingHours?: { day: string; closed: boolean; open: string; close: string }[] | null; serviceAreas?: { id: string; name: string; city: string }[] }; categories: Category[]; products: Product[] };
 type ApiError = { error?: string };
 
 function money(minor: string, currency: string, lang: "ar" | "en") {
@@ -167,14 +167,19 @@ export default function StorePage() {
           {loading ? <div className="store-empty">{t("جارٍ تحميل المتاجر...", "Loading stores...")}</div> :
             filtered.length === 0 ? <div className="store-empty">{t("لا توجد متاجر نشطة ظاهرة حالياً. ستظهر المتاجر بعد اعتمادها وتفعيلها.", "No active stores are listed yet. Stores appear here once approved and activated.")}</div> :
             <div className="store-merchant-grid">{filtered.map((merchant) => <button key={merchant.id} className="store-merchant-card" onClick={() => openMerchant(merchant)}>
-              <span className="store-merchant-icon">⌂</span><strong>{merchant.displayName}</strong><small>{t("متجر معتمد على المنصة", "Active CITY GO store")}</small><span className="store-open">{t("افتح المتجر ←", "Open store →")}</span>
+              {merchant.logoUrl ? <img className="store-merchant-logo" src={merchant.logoUrl} alt="" /> : <span className="store-merchant-icon">⌂</span>}<strong>{merchant.displayName}</strong><small>{t("متجر معتمد على المنصة", "Active CITY GO store")}</small><span className="store-open">{t("افتح المتجر ←", "Open store →")}</span>
             </button>)}</div>}
         </section>
       ) : (
         <section className="store-section">
           <button className="store-back" onClick={() => { setCatalog(null); setCart([]); }}>{t("← كل المتاجر", "← All stores")}</button>
-          <div className="store-section-heading"><div><span className="store-kicker">{t("قائمة المتجر", "STORE CATALOG")}</span><h2>{catalog.merchant.displayName}</h2></div>
+          {catalog.merchant.coverUrl && <div className="store-merchant-cover" style={{ backgroundImage: `url("${catalog.merchant.coverUrl}")` }} />}
+          <div className="store-section-heading"><div className="store-merchant-title">{catalog.merchant.logoUrl && <img src={catalog.merchant.logoUrl} alt="" />}<div><span className="store-kicker">{t("قائمة المتجر", "STORE CATALOG")}</span><h2>{catalog.merchant.displayName}</h2></div></div>
             <button className="store-cart-trigger" onClick={() => setShowCart(!showCart)}>{t("السلة", "Cart")} · {cart.reduce((sum, line) => sum + line.quantity, 0)}</button></div>
+          {(catalog.merchant.openingHours?.length || catalog.merchant.serviceAreas?.length) ? <div className="store-business-meta">
+            {catalog.merchant.openingHours?.length ? <div><strong>{t("ساعات العمل", "Opening hours")}</strong><span>{catalog.merchant.openingHours.map((day) => day.closed ? `${day.day}: ${t("مغلق", "Closed")}` : `${day.day}: ${day.open}–${day.close}`).join(" · ")}</span></div> : null}
+            {catalog.merchant.serviceAreas?.length ? <div><strong>{t("مناطق الخدمة", "Service areas")}</strong><span>{catalog.merchant.serviceAreas.map((area) => `${area.name}، ${area.city}`).join(" · ")}</span></div> : null}
+          </div> : null}
           {catalogLoading ? (
             <div className="store-empty">{t("جارٍ تحميل المنتجات...", "Loading products...")}</div>
           ) : catalog.products.length === 0 ? (

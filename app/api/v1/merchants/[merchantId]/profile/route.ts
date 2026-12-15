@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../../../../lib/db/prisma";
 import { resolveRequestActor, readUniqueCookie } from "../../../../../../backend/auth/request-actor";
 import { verifyCsrfToken } from "../../../../../../backend/auth/cookie-security";
@@ -29,10 +30,11 @@ export async function GET(request: NextRequest, context: { params: Promise<{ mer
   try {
     const merchant = await prisma.merchant.findUnique({
       where: { id: merchantId },
-      select: { id: true, legalName: true, displayName: true, phone: true, status: true, slug: true, updatedAt: true },
+      select: { id: true, legalName: true, displayName: true, phone: true, status: true, slug: true, logoUrl: true, coverUrl: true, openingHours: true, serviceAreas: { select: { id: true, name: true, city: true, isActive: true } }, updatedAt: true },
     });
     if (!merchant) return authJson({ error: "MERCHANT_NOT_FOUND" }, 404);
-    return authJson({ merchant: { ...merchant, updatedAt: merchant.updatedAt.toISOString() } });
+    const availableAreas = await prisma.serviceArea.findMany({ where: { isActive: true }, select: { id: true, name: true, city: true }, orderBy: [{ city: "asc" }, { name: "asc" }] });
+    return authJson({ merchant: { ...merchant, updatedAt: merchant.updatedAt.toISOString() }, availableAreas });
   } catch {
     return authJson({ error: "MERCHANT_PROFILE_UNAVAILABLE" }, 503);
   }
@@ -57,18 +59,31 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ m
     return authJson({ error: "INVALID_INPUT" }, 400);
   }
 
+  const validUrl = (value: unknown) => value === null || value === "" || (typeof value === "string" && value.length <= 2048 && /^https:\/\//i.test(value) && !/[\s<>]/.test(value));
+  const validHours = (value: unknown) => value === null || (Array.isArray(value) && value.length === 7 && value.every((day) => day && typeof day === "object" && typeof day.closed === "boolean" && (day.closed || (typeof day.open === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(day.open) && typeof day.close === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(day.close) && day.open !== day.close))));
+  if (Object.prototype.hasOwnProperty.call(input, "logoUrl") && !validUrl(input.logoUrl) || Object.prototype.hasOwnProperty.call(input, "coverUrl") && !validUrl(input.coverUrl) || Object.prototype.hasOwnProperty.call(input, "openingHours") && !validHours(input.openingHours)) return authJson({ error: "INVALID_STORE_SETTINGS" }, 400);
+  let serviceAreaIds: string[] | undefined;
+  if (Object.prototype.hasOwnProperty.call(input, "serviceAreaIds")) {
+    if (!Array.isArray(input.serviceAreaIds) || input.serviceAreaIds.length > 100 || !input.serviceAreaIds.every((id) => typeof id === "string" && UUID_PATTERN.test(id)) || new Set(input.serviceAreaIds).size !== input.serviceAreaIds.length) return authJson({ error: "INVALID_SERVICE_AREAS" }, 400);
+    serviceAreaIds = input.serviceAreaIds as string[];
+    if (serviceAreaIds.length && await prisma.serviceArea.count({ where: { id: { in: serviceAreaIds }, isActive: true } }) !== serviceAreaIds.length) return authJson({ error: "SERVICE_AREA_UNAVAILABLE" }, 400);
+  }
   try {
     const merchant = await prisma.$transaction(async (tx) => {
       const updated = await tx.merchant.update({
         where: { id: merchantId },
-        data: { legalName, displayName, phone: phone || null },
-        select: { id: true, legalName: true, displayName: true, phone: true, status: true, slug: true, updatedAt: true },
+        data: { legalName, displayName, phone: phone || null,
+          ...(Object.prototype.hasOwnProperty.call(input, "logoUrl") ? { logoUrl: input.logoUrl as string | null } : {}),
+          ...(Object.prototype.hasOwnProperty.call(input, "coverUrl") ? { coverUrl: input.coverUrl as string | null } : {}),
+          ...(Object.prototype.hasOwnProperty.call(input, "openingHours") ? { openingHours: input.openingHours === null ? Prisma.DbNull : input.openingHours as Prisma.InputJsonValue } : {}),
+          ...(serviceAreaIds !== undefined ? { serviceAreas: { set: serviceAreaIds.map((id) => ({ id })) } } : {}) },
+        select: { id: true, legalName: true, displayName: true, phone: true, status: true, slug: true, logoUrl: true, coverUrl: true, openingHours: true, serviceAreas: { select: { id: true, name: true, city: true, isActive: true } }, updatedAt: true },
       });
       await tx.auditLog.create({
         data: {
           actorId: access.actor.userId, action: "MERCHANT_PROFILE_UPDATED",
           entityType: "MERCHANT", entityId: merchantId,
-          metadata: { changedFields: ["legalName", "displayName", "phone"] },
+          metadata: { changedFields: ["legalName", "displayName", "phone", ...["logoUrl", "coverUrl", "openingHours"].filter((key) => Object.prototype.hasOwnProperty.call(input, key)), ...(serviceAreaIds !== undefined ? ["serviceAreas"] : [])] },
         },
       });
       return updated;

@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
       prisma.merchant.count({ where }),
       prisma.merchant.findMany({
         where,
-        select: { id: true, displayName: true, slug: true },
+        select: { id: true, displayName: true, slug: true, logoUrl: true },
         orderBy: [{ displayName: "asc" }, { id: "asc" }],
         skip: (page - 1) * pageSize,
         take: pageSize,

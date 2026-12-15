@@ -37,7 +37,7 @@ export function createDatabaseDeliveryResolver(
     let areas: Array<{ id: string; name: string; city: string; boundary: Prisma.JsonValue | null }>;
     try {
       areas = await tx.serviceArea.findMany({
-        where: { isActive: true, city: address.city },
+        where: { isActive: true, city: address.city, merchants: { some: { id: merchantId } } },
         select: { id: true, name: true, city: true, boundary: true },
         orderBy: { id: "asc" },
       });
