@@ -1,6 +1,6 @@
 # CITY GO authentication and session security contract
 
-Status: design and persistence schema only. No login endpoint is enabled.
+Status: customer login, refresh, and logout HTTP routes are implemented. Account verification and password recovery services are implemented internally, but public delivery endpoints remain disabled until providers and production database migrations are configured.
 
 ## Token rules
 
@@ -21,7 +21,8 @@ Status: design and persistence schema only. No login endpoint is enabled.
 - New customer accounts remain PENDING until the chosen verification process succeeds.
 - Suspended or closed accounts cannot refresh sessions.
 - Merchant membership and driver assignment are loaded from active database relations; a role alone does not grant access to every tenant.
-- Password changes, recovery, role changes, merchant membership changes, and MFA changes must be audited and revoke sessions where appropriate.
+- Password recovery service consumes a one-time verified-contact challenge, replaces the password hash, revokes all refresh-token sessions, and audits the action in one Serializable transaction. Public recovery HTTP routes remain disabled until a delivery provider is configured.
+- Password changes, role changes, merchant membership changes, and MFA changes must be audited and revoke sessions where appropriate.
 
 ## Database rollout
 
@@ -29,4 +30,4 @@ The Prisma schema now contains `RefreshToken`, which stores hashes and revocatio
 
 ## Launch blockers
 
-Authentication remains disabled until credential verification, email/phone verification, cookie/CSRF policy, rate limiting, MFA enrollment/recovery, session rotation service, security tests, monitoring, and a reviewed database migration are implemented.
+Authentication must not be considered production-ready until reviewed baseline and additive migrations are applied to staging, provider delivery is configured and tested, PostgreSQL integration tests pass, MFA enrollment/recovery and monitoring are implemented, and the trusted reverse-proxy configuration is verified.

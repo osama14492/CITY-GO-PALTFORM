@@ -21,6 +21,8 @@ The app must run behind a trusted reverse proxy that overwrites `X-Forwarded-For
 ## Deliberately not enabled
 
 - Registration endpoint is withheld because no email/SMS verification delivery and activation flow exists yet. New users remain PENDING and cannot log in.
-- Password recovery/change, MFA, account activation, and merchant/driver onboarding remain unavailable.
+- Password recovery is implemented as an internal service only; public request/consume routes remain withheld until a verified email/SMS delivery provider and enumeration-resistant HTTP boundary are configured.
+- Contact verification and activation are implemented as internal services only; public delivery routes remain withheld until a provider is configured.
+- Password change while authenticated, MFA, and merchant/driver onboarding remain unavailable.
 - No migration has been applied; no live database is provisioned.
 - These routes are not a production launch approval. Complete baseline migration, staging DB integration tests, email/phone verification, observability, proxy validation, and security review first.

@@ -94,6 +94,7 @@ model User {
   placedOrders Order[]      @relation("CustomerOrders")
   auditEvents  AuditLog[]   @relation("AuditActor")
   verificationChallenges VerificationChallenge[]
+  passwordResetChallenges PasswordResetChallenge[]
   refreshTokens RefreshToken[]
   idempotencyRecords IdempotencyRecord[]
 }
@@ -379,5 +380,20 @@ model VerificationChallenge {
   user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, channel, consumedAt])
+  @@index([expiresAt])
+}
+
+
+/// Single-use password recovery challenges. Persist only SHA-256 token hashes.
+model PasswordResetChallenge {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  tokenHash  String   @unique @db.VarChar(64)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consumedAt])
   @@index([expiresAt])
 }
