@@ -68,9 +68,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ca
         data: { caseId, authorId: actor.userId, body: message },
         select: { id: true, body: true, createdAt: true },
       });
-      if (actor.roles.includes("CUSTOMER") && item.status === "OPEN") {
-        await tx.supportCase.update({ where: { id: caseId }, data: { updatedAt: new Date() } });
-      }
+      await tx.supportCase.update({ where: { id: caseId }, data: { updatedAt: new Date() } });
       await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_MESSAGE_CREATED", entityType: "SupportCase", entityId: caseId, metadata: { messageId: row.id } } });
       return row;
     });
