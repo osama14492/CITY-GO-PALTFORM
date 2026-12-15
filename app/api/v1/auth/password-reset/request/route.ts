@@ -25,9 +25,8 @@ export async function POST(request: NextRequest) {
     try {
       await sendSecurityEmail({ to: issued.destination, kind: "password-reset", token: issued.token, expiresAt: issued.expiresAt });
     } catch {
-      return authJson({ error: "EMAIL_DELIVERY_UNAVAILABLE" }, 503);
+      // Do not reveal account existence or provider state through this public endpoint.
     }
   }
-  // Same response for known and unknown accounts.
   return authJson({ ok: true, message: "If the account is eligible, recovery instructions will be sent." }, 202);
 }
