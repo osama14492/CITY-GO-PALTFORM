@@ -72,6 +72,7 @@ export type Permission =
   | "finance:read"
   | "finance:write"
   | "audit:read"
+  | "support:manage"
   | "user:suspend";
 
 const rolePermissions: Record<AppRole, readonly Permission[]> = {
@@ -79,11 +80,11 @@ const rolePermissions: Record<AppRole, readonly Permission[]> = {
   MERCHANT_OWNER: ["catalog:read", "profile:write:self", "order:read:merchant", "order:manage:merchant", "merchant:catalog:manage"],
   MERCHANT_STAFF: ["catalog:read", "profile:write:self", "order:read:merchant", "order:manage:merchant", "merchant:catalog:manage"],
   DRIVER: ["catalog:read", "profile:write:self", "order:read:assigned", "order:manage:assigned"],
-  SUPPORT: ["catalog:read", "profile:write:self", "audit:read", "order:read:support-limited"],
+  SUPPORT: ["catalog:read", "profile:write:self", "audit:read", "order:read:support-limited", "support:manage"],
   OPERATIONS_ADMIN: [
     "catalog:read", "profile:write:self", "order:read:merchant", "order:manage:merchant",
     "order:read:assigned", "order:manage:assigned", "order:read:operations", "merchant:catalog:manage", "merchant:approve",
-    "merchant:suspend", "user:suspend", "audit:read",
+    "merchant:suspend", "user:suspend", "audit:read", "support:manage",
   ],
   FINANCE_ADMIN: ["catalog:read", "profile:write:self", "finance:read", "finance:write", "audit:read", "order:read:finance-limited"],
 };

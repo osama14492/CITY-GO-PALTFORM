@@ -105,6 +105,7 @@ model User {
   passwordResetChallenges PasswordResetChallenge[]
   supportCasesCreated SupportCase[] @relation("SupportCaseCreator")
   assignedSupportCases SupportCase[] @relation("SupportCaseAssignee")
+  supportCaseMessagesAuthored SupportCaseMessage[] @relation("SupportCaseMessageAuthor")
   mfaCredential MfaCredential?
   refreshTokens RefreshToken[]
   idempotencyRecords IdempotencyRecord[]
@@ -431,6 +432,7 @@ model SupportCase {
   order        Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
   createdBy    User              @relation("SupportCaseCreator", fields: [createdById], references: [id], onDelete: Restrict)
   assignedTo   User?             @relation("SupportCaseAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  messages     SupportCaseMessage[]
 
   @@index([assignedToId, status, updatedAt])
   @@index([orderId, status])
@@ -438,6 +440,20 @@ model SupportCase {
 
 
 /// TOTP secret is AES-256-GCM encrypted; recovery codes are stored as hashes only.
+
+
+model SupportCaseMessage {
+  id        String      @id @default(uuid()) @db.Uuid
+  caseId    String      @db.Uuid
+  authorId  String      @db.Uuid
+  body      String      @db.VarChar(2000)
+  createdAt DateTime    @default(now())
+  supportCase SupportCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  author    User        @relation("SupportCaseMessageAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([caseId, createdAt, id])
+}
+
 model MfaCredential {
   id                String   @id @default(uuid()) @db.Uuid
   userId            String   @unique @db.Uuid
