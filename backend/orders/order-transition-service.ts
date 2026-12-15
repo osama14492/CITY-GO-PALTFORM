@@ -39,6 +39,9 @@ export async function transitionOrder(
       if (!current) return { ok: false, code: "NOT_FOUND" } as const;
 
       const assignedDriverProfileId = current.deliveryTask?.driverId ?? null;
+      if (command.to === "ASSIGNED" && !assignedDriverProfileId) {
+        return { ok: false, code: "INVALID_TRANSITION" } as const;
+      }
       const authorization = authorizeOrderTransitionActor({
         actor,
         order: {
