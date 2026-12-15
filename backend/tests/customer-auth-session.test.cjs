@@ -58,7 +58,7 @@ test("cookie policy uses Secure, HttpOnly and SameSite=Lax correctly", () => {
     refreshToken: "refresh_secret",
     csrfToken: "a".repeat(43),
   });
-  assert.equal(result.length, 3);
+  assert.equal(result.length, 4);
   assert.match(result[0], /HttpOnly/);
   assert.match(result[1], /HttpOnly/);
   assert.doesNotMatch(result[2], /HttpOnly/);
@@ -67,7 +67,7 @@ test("cookie policy uses Secure, HttpOnly and SameSite=Lax correctly", () => {
     assert.match(item, /SameSite=Lax/);
     assert.ok(item.includes("Path=/"));
   }
-  assert.equal(cookies.clearSessionCookies().length, 3);
+  assert.equal(cookies.clearSessionCookies().length, 4);
 });
 
 test("request origin validation requires exact allow-listed HTTPS origins", () => {
