@@ -10,7 +10,7 @@ Keep the existing Railway `city-go-web` development service. Do not add a Railwa
 
 1. Create a Neon account and a project named `city-go-db`.
 2. Select PostgreSQL and a region reasonably close to the existing Railway deployment region (the current web service is in Amsterdam).
-3. Copy the connection string from Neon. Keep it private; do not paste it into GitHub, issues, chat, screenshots or source files.
+3. Copy both the pooled and direct connection strings from Neon. Keep them private; do not paste them into GitHub, issues, chat, screenshots or source files.
 4. Start with a single development database. Do not put real customer, merchant, payment or identity data into this environment.
 
 Console: https://console.neon.tech/
@@ -23,7 +23,8 @@ Set these values in Railway's secret/environment variable UI:
 
 | Variable | Required value |
 |---|---|
-| `DATABASE_URL` | Neon PostgreSQL connection string, including SSL mode as supplied by Neon |
+| `DATABASE_URL` | Neon pooled connection string (hostname includes `-pooler`) for normal Railway application traffic |
+| `DATABASE_URL_UNPOOLED` | Neon direct/non-pooled connection string (hostname does not include `-pooler`), used by Prisma Migrate |
 | `ACCESS_TOKEN_SECRET` | At least 32 cryptographically random bytes; use a unique value for each environment |
 | `APP_ORIGINS` | Exact comma-separated HTTPS origins allowed to call authenticated APIs. For the current preview, use `https://city-go-web-development.up.railway.app`; update this if the domain changes |
 | `MFA_ENCRYPTION_KEY` | Base64 encoding of exactly 32 random bytes; required for TOTP enrollment/verification |
@@ -48,9 +49,9 @@ The repository has a baseline plus additive migrations in `backend/prisma/migrat
 Before using the new Neon database:
 
 1. Confirm it is a new, empty development database.
-2. Use the repository's current `main` commit and Node.js 20.
+2. Use the repository's current `main` commit and Node.js 20. Confirm the PR containing the `directUrl` Prisma datasource setting has been merged before running the migration commands.
 3. Run `npm install` and `npx prisma generate --schema backend/prisma/schema.prisma`.
-4. With `DATABASE_URL` set only in the local shell to the Neon development connection string, run:
+4. Set `DATABASE_URL` to the pooled Neon connection string and `DATABASE_URL_UNPOOLED` to the direct Neon connection string in the local environment. Prisma uses the direct URL for migrations; the app uses the pooled URL for runtime queries. Then run:
 
 ```bash
 npx prisma migrate deploy --schema backend/prisma/schema.prisma
