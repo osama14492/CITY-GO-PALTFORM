@@ -177,23 +177,48 @@ export async function createOrder(
       return { ok: true as const, replayed: false, statusCode: 201 as const, body };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2002" || error.code === "P2034")) {
-      const concurrent = await db.idempotencyRecord.findUnique({
-        where: { actorId_key: { actorId: actor.userId, key } },
-      });
-      if (concurrent) {
-        const decision = evaluateIdempotencyRecord({
-          requestHash: concurrent.requestHash, state: concurrent.state, expiresAt: concurrent.expiresAt,
-          responseStatus: concurrent.responseStatus, responseBody: concurrent.responseBody,
-        }, requestHash, new Date());
-        if (decision.kind === "REPLAY") {
-          const replay = replayResult({ responseStatus: decision.statusCode, responseBody: decision.body as Prisma.JsonValue });
-          if (replay) return replay;
-        }
-        if (decision.kind === "CONFLICT") return failed("IDEMPOTENCY_KEY_REUSED", 409);
-      }
-      return failed("REQUEST_IN_PROGRESS", 409);
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) ||
+        (error.code !== "P2002" && error.code !== "P2034")) {
+      throw error;
     }
+
+    // Only the actor+key unique constraint is an idempotency race. Do not hide
+    // unrelated uniqueness violations (for example, an unexpected public-code collision).
+    if (error.code === "P2002") {
+      const target = error.meta?.target;
+      const isIdempotencyConstraint = Array.isArray(target)
+        ? target.includes("actorId") && target.includes("key")
+        : typeof target === "string" && /actorId.*key|key.*actorId/i.test(target);
+      if (!isIdempotencyConstraint) throw error;
+    }
+
+    const concurrent = await db.idempotencyRecord.findUnique({
+      where: { actorId_key: { actorId: actor.userId, key } },
+    });
+    if (concurrent) {
+      const decision = evaluateIdempotencyRecord({
+        requestHash: concurrent.requestHash, state: concurrent.state, expiresAt: concurrent.expiresAt,
+        responseStatus: concurrent.responseStatus, responseBody: concurrent.responseBody,
+      }, requestHash, new Date());
+      if (decision.kind === "REPLAY") {
+        const replay = replayResult({ responseStatus: decision.statusCode, responseBody: decision.body as Prisma.JsonValue });
+        if (replay) return replay;
+        return failed("IDEMPOTENCY_RECORD_INVALID", 409);
+      }
+      if (decision.kind === "CONFLICT") return failed("IDEMPOTENCY_KEY_REUSED", 409);
+      if (decision.kind === "IN_PROGRESS") return failed("REQUEST_IN_PROGRESS", 409);
+      if (decision.kind === "INVALID_RECORD" || decision.kind === "INVALID_REQUEST_HASH") {
+        return failed("IDEMPOTENCY_RECORD_INVALID", 409);
+      }
+      // An expired record may be retried, but a failed transaction has not
+      // completed the request. Let the client retry with the same key.
+      if (decision.kind === "EXECUTE" && error.code === "P2034") {
+        return failed("TRANSACTION_RETRY_REQUIRED", 409);
+      }
+    }
+
+    if (error.code === "P2034") return failed("TRANSACTION_RETRY_REQUIRED", 409);
+    // P2002 on the idempotency constraint must have a committed competing row.
     throw error;
   }
 }
