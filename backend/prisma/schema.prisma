@@ -139,6 +139,10 @@ model Merchant {
   slug        String         @unique
   status      MerchantStatus @default(DRAFT)
   phone       String?
+  logoUrl     String?
+  coverUrl    String?
+  openingHours Json?
+  serviceAreas ServiceArea[]
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
   members     MerchantMember[]
@@ -207,6 +211,7 @@ model ServiceArea {
   boundary  Json?
   createdAt DateTime @default(now())
   orders    Order[]
+  merchants Merchant[]
 }
 
 model Order {
