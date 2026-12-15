@@ -17,6 +17,7 @@ type Order = {
   items: { id?: string; productName: string; quantity: number }[];
 };
 type Merchant = { id: string; displayName: string; permissions: string[]; orderCount: number };
+type AdminOverview = { metrics: { totalOrders: number; pendingOrders: number; activeMerchants: number; availableDrivers: number }; statusCounts: { status: string; count: number }[]; recentOrders: Order[] };
 type Task = {
   id: string; status: string;
   order: {
@@ -85,6 +86,7 @@ export default function WorkspacePage() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [merchantId, setMerchantId] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [adminOverview, setAdminOverview] = useState<AdminOverview | null>(null);
   const [driverStatus, setDriverStatus] = useState("OFFLINE");
   const [health, setHealth] = useState("checking");
 
@@ -121,6 +123,9 @@ export default function WorkspacePage() {
         ]);
         setDriverStatus(profile.driver.status);
         setTasks(data.tasks);
+      } else if (activeView === "admin" && activeUser.roles.includes("OPERATIONS_ADMIN")) {
+        const data = await request<AdminOverview>("/api/v1/admin/overview");
+        setAdminOverview(data);
       }
     } catch (err) {
       setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED"));
@@ -249,7 +254,26 @@ export default function WorkspacePage() {
         {tasks.length === 0 ? <div className="live-empty">لا توجد مهام مسندة إليك حالياً.</div> : <div className="live-order-list">{tasks.map((task) => <article className="live-order" key={task.id}><div className="live-order-top"><b>{task.order.publicCode}</b><span>{statusLabel(task.status)}</span></div><p>المتجر: {task.order.merchant.displayName} · العميل: {task.order.customer.displayName}</p><p>العنوان: {task.order.address ? [task.order.address.addressLine, task.order.address.area, task.order.address.city].filter(Boolean).join("، ") : "غير محدد"}</p><div className="live-order-items">{task.order.items.map((item, i) => <span key={i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-order-bottom"><strong>{money(task.order.totalMinor, task.order.currency)}</strong><div className="live-order-actions">{task.status === "ASSIGNED" && <><button onClick={() => taskAction(task.id, "accept")} disabled={busy}>قبول المهمة</button><button className="danger" onClick={() => taskAction(task.id, "decline")} disabled={busy}>رفض المهمة</button></>}</div></div></article>)}</div>}
       </section>}
 
-      {view === "admin" && <section className="live-panel"><span className="live-eyebrow">ADMIN ACCESS</span><h2>مساحة الإدارة</h2><div className="live-empty">صلاحية الإدارة مسجلة، لكن لوحة العمليات الحقيقية وتقارير الإدارة ستُفعّل في دفعة مستقلة بعد بناء واجهاتها وربطها بنقاط API مخصصة.</div></section>}
+      {view === "admin" && <section className="live-panel">
+        <div className="live-panel-heading"><div><span className="live-eyebrow">OPERATIONS CONTROL CENTER</span><h2>لوحة عمليات CITY GO</h2></div><button onClick={() => user && void loadData(user, "admin")} disabled={busy}>تحديث ↻</button></div>
+        {!user.roles.includes("OPERATIONS_ADMIN") ? <div className="live-empty">حساب المالية لا يملك صلاحية لوحة العمليات. لوحة المالية والتسويات ستأتي في مسار مستقل.</div>
+          : !adminOverview ? <div className="live-empty">يلزم تفعيل والتحقق من المصادقة الثنائية (MFA) لحساب الإدارة قبل عرض البيانات التشغيلية.</div>
+          : <>
+            <div className="live-admin-metrics">
+              <article><small>إجمالي الطلبات</small><b>{adminOverview.metrics.totalOrders}</b></article>
+              <article><small>طلبات بانتظار المتجر</small><b>{adminOverview.metrics.pendingOrders}</b></article>
+              <article><small>متاجر نشطة</small><b>{adminOverview.metrics.activeMerchants}</b></article>
+              <article><small>مندوبون متاحون</small><b>{adminOverview.metrics.availableDrivers}</b></article>
+            </div>
+            <div className="live-panel-heading live-admin-subhead"><div><span className="live-eyebrow">LATEST ACTIVITY</span><h2>أحدث الطلبات</h2></div></div>
+            {adminOverview.recentOrders.length === 0 ? <div className="live-empty">لا توجد طلبات مسجلة بعد.</div> :
+              <div className="live-order-list">{adminOverview.recentOrders.map((order) => <article className="live-order" key={order.id}>
+                <div className="live-order-top"><b>{order.publicCode}</b><span>{statusLabel(order.status)}</span></div>
+                <p>{order.customer?.displayName ?? "—"} · {order.merchant?.displayName ?? "—"} · {new Date(order.createdAt).toLocaleString("ar-EG")}</p>
+                <strong>{money(order.totalMinor, order.currency)}</strong>
+              </article>)}</div>}
+          </>}
+      </section>}
       <footer className="live-footer">CITY GO · YOUR CITY. ONE APP. <span>Hurghada, Red Sea, Egypt</span></footer>
     </main>
   );
