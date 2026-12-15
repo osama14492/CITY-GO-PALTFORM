@@ -41,9 +41,8 @@ const transitions: Record<OrderStatus, Partial<Record<OrderTransitionActor, read
     OPERATIONS: ["CANCELLED"],
   },
   READY_FOR_PICKUP: {
-    MERCHANT: ["ASSIGNED", "PICKED_UP"],
-    DRIVER: ["PICKED_UP"],
-    OPERATIONS: ["CANCELLED"],
+    // Dispatch assigns a driver; merchant staff cannot self-assign or mark pickup.
+    OPERATIONS: ["ASSIGNED", "CANCELLED"],
   },
   ASSIGNED: {
     DRIVER: ["PICKED_UP"],
