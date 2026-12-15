@@ -38,6 +38,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ c
 
       if (action === "claim") {
         if (isAdmin) return { error: "INVALID_ACTION" as const };
+        if (current.status !== "OPEN" && current.status !== "IN_PROGRESS") return { error: "CASE_NOT_ASSIGNABLE" as const };
         const claimed = await tx.supportCase.updateMany({
           where: { id: caseId, OR: [{ assignedToId: null }, { assignedToId: actor.userId }] },
           data: { assignedToId: actor.userId, status: current.status === "OPEN" ? "IN_PROGRESS" : current.status },
