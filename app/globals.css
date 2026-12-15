@@ -26,3 +26,5 @@
 
 .live-admin-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin:8px 0 25px}.live-admin-metrics article{background:#f5f9f7;border:1px solid #e5ece9;border-radius:11px;padding:16px;display:grid;gap:8px}.live-admin-metrics small{font-size:10px;color:#718287;font-weight:700}.live-admin-metrics b{font:900 25px 'DM Sans';color:#102e36}.live-admin-subhead{margin:22px 0 13px}.live-admin-subhead h2{font-size:18px}
 @media(max-width:760px){.live-admin-metrics{grid-template-columns:repeat(2,1fr)}.live-admin-metrics article{padding:12px}.live-admin-metrics b{font-size:22px}}
+
+.live-register-link{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;font-size:11px;font-weight:800}.live-register-link a,.live-account-link{color:#078e80;text-decoration:underline}.live-account-link{font-size:11px}
