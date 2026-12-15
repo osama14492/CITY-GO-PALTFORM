@@ -3,6 +3,8 @@
 All routes require a valid server-issued access session. Identity, roles, merchant memberships, granular merchant permissions and driver profile IDs are reloaded from PostgreSQL for each request. Responses are non-cacheable.
 
 ## Merchant
+- POST /api/v1/merchant/catalog — creates a product for an active merchant membership with `catalog:manage`. Requires trusted Origin, CSRF, authenticated session and persistent rate limits. New products default to DRAFT; prices are integer minor-unit strings and currency is a three-letter uppercase code. Category references are validated against the category table. The product and audit event commit together.
+- PATCH /api/v1/merchant/catalog/:productId — updates only the authenticated member's product, with the same security boundary and tenant-scoped permission check. Supported fields are bilingual names, description, price, currency, category and product status. Products are hidden from the public catalog by using HIDDEN or OUT_OF_STOCK; no hard-delete route is exposed, preserving order item snapshots and product history.
 - GET /api/v1/merchant/me — active merchant memberships for the signed-in merchant owner/staff, including persisted member role, effective permissions and catalog/order counts.
 - GET /api/v1/merchant/orders?merchantId=:id&page=1&pageSize=20&status=:status — paginated orders for one active merchant. Requires that merchant's `orders:read` permission. Monetary BigInt fields are serialized as decimal strings. Customer delivery details are returned only inside the authorized merchant scope.
 

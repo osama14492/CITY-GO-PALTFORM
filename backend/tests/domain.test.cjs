@@ -38,6 +38,7 @@ const sessions = loadTs("../auth/session-policy.ts");
 const tokenCrypto = loadTs("../auth/refresh-token-crypto.ts", { "./session-policy": sessions });
 const idempotency = loadTs("../orders/idempotency-policy.ts");
 const profileInputs = loadTs("../profile/profile-input.ts", { "../auth/auth-input": inputs });
+const productInputs = loadTs("../merchant/product-input.ts");
 
 const targetOrder = {
   id: "order-1",
@@ -370,4 +371,33 @@ test("driver pickup requires explicit task acceptance", () => {
   for (const status of ["OFFERED", "ASSIGNED", "PICKED_UP", "DELIVERED", "FAILED", "CANCELLED", null, undefined]) {
     assert.equal(order.canDriverPickUpTask(status), false);
   }
+});
+
+test("merchant product creation validates bilingual names, minor-unit price and currency", () => {
+  const valid = productInputs.parseMerchantProductInput({
+    nameAr: "وجبة", nameEn: "Meal", priceMinor: "12500", currency: "EGP",
+  });
+  assert.deepEqual(valid, {
+    valid: true,
+    value: { nameAr: "وجبة", nameEn: "Meal", priceMinor: "12500", currency: "EGP" },
+  });
+  assert.equal(productInputs.parseMerchantProductInput({
+    nameAr: "Meal", nameEn: "Meal", priceMinor: "0", currency: "EGP",
+  }).valid, false);
+  assert.equal(productInputs.parseMerchantProductInput({
+    nameAr: "Meal", nameEn: "Meal", priceMinor: "1.25", currency: "EGP",
+  }).valid, false);
+  assert.equal(productInputs.parseMerchantProductInput({
+    nameAr: "Meal", nameEn: "Meal", priceMinor: "100", currency: "egp",
+  }).valid, false);
+});
+
+test("merchant product patch is partial but rejects unknown, empty and unsafe fields", () => {
+  assert.deepEqual(productInputs.parseMerchantProductInput({ status: "OUT_OF_STOCK" }, true), {
+    valid: true, value: { status: "OUT_OF_STOCK" },
+  });
+  assert.equal(productInputs.parseMerchantProductInput({}, true).valid, false);
+  assert.equal(productInputs.parseMerchantProductInput({ merchantId: "attacker" }, true).valid, false);
+  assert.equal(productInputs.parseMerchantProductInput({ nameEn: "<script>" }, true).valid, false);
+  assert.equal(productInputs.parseMerchantProductInput({ status: "DELETED" }, true).valid, false);
 });
