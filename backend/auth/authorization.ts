@@ -23,12 +23,33 @@ export interface AuthenticatedActor {
   roles: readonly AppRole[];
   /** Active merchant memberships loaded from the database for this actor. */
   merchantIds: readonly string[];
+  /** Per-merchant permissions derived from the persisted membership role. */
+  merchantPermissions?: Readonly<Record<string, readonly MerchantPermission[]>>;
   /** Driver profile ID loaded from the database, if the actor is a driver. */
   driverProfileId?: string;
   /** Order IDs covered by active, assigned support cases. Omitted means no case access. */
   supportCaseOrderIds?: readonly string[];
   /** Set only after the authentication layer has verified an MFA challenge. */
   mfaVerified: boolean;
+}
+
+export type MerchantPermission = "catalog:read" | "catalog:manage" | "orders:read" | "orders:manage" | "team:manage";
+
+const merchantRolePermissions: Readonly<Record<string, readonly MerchantPermission[]>> = {
+  OWNER: ["catalog:read", "catalog:manage", "orders:read", "orders:manage", "team:manage"],
+  MANAGER: ["catalog:read", "catalog:manage", "orders:read", "orders:manage"],
+  CATALOG_EDITOR: ["catalog:read", "catalog:manage"],
+  ORDER_MANAGER: ["orders:read", "orders:manage"],
+  VIEWER: ["catalog:read", "orders:read"],
+};
+
+export function permissionsForMerchantRole(role: string): readonly MerchantPermission[] {
+  return merchantRolePermissions[role] ?? [];
+}
+
+export function hasMerchantPermission(actor: AuthenticatedActor, merchantId: string, permission: MerchantPermission): boolean {
+  if (!merchantId || !actor.merchantIds.includes(merchantId)) return false;
+  return actor.merchantPermissions?.[merchantId]?.includes(permission) === true;
 }
 
 export type Permission =
@@ -85,7 +106,7 @@ export function canAccessMerchant(actor: AuthenticatedActor, merchantId: string)
   if (!merchantId) return false;
   if (actor.roles.includes("OPERATIONS_ADMIN")) return actor.mfaVerified && hasPermission(actor, "merchant:catalog:manage");
   return (actor.roles.includes("MERCHANT_OWNER") || actor.roles.includes("MERCHANT_STAFF")) &&
-    hasPermission(actor, "merchant:catalog:manage") && actor.merchantIds.includes(merchantId);
+    hasPermission(actor, "merchant:catalog:manage") && hasMerchantPermission(actor, merchantId, "catalog:manage");
 }
 
 export interface OrderAccessTarget {
@@ -117,7 +138,7 @@ export function resolveOrderReadScope(
 
   if (
     (actor.roles.includes("MERCHANT_OWNER") || actor.roles.includes("MERCHANT_STAFF")) &&
-    actor.merchantIds.includes(order.merchantId) && hasPermission(actor, "order:read:merchant")
+    hasMerchantPermission(actor, order.merchantId, "orders:read") && hasPermission(actor, "order:read:merchant")
   ) {
     return { allowed: true, view: "merchant" };
   }
