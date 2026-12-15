@@ -1,0 +1,32 @@
+# CITY GO authentication and session security contract
+
+Status: design and persistence schema only. No login endpoint is enabled.
+
+## Token rules
+
+- Authenticate credentials only on the server over HTTPS.
+- Store password hashes produced by a maintained password-hashing algorithm (Argon2id preferred); never store plaintext passwords.
+- Issue short-lived access tokens (target 5–10 minutes) and opaque, cryptographically random refresh tokens.
+- Store only a one-way cryptographic hash of each refresh token in `RefreshToken.tokenHash`.
+- Keep refresh tokens in Secure, HttpOnly, SameSite cookies for browser clients. Do not put tokens in localStorage, URLs, logs, analytics, or error messages.
+- Refresh-token rotation must be one database transaction: verify the presented token hash, confirm it is unexpired and unconsumed and its family is not revoked, mark it consumed, and insert the replacement hash in the same family.
+- If a consumed refresh token is presented again, revoke every token in that family and require a fresh login. This is replay detection.
+- Logout revokes the current token family. Password reset and account suspension revoke all active families for that user.
+- Use generic login errors to avoid account enumeration; rate-limit by account identifier and IP, with progressive delay and monitoring.
+- Never trust roles, merchant IDs, driver IDs, MFA flags, or user IDs supplied in a request body. Load them from the verified session and database on each request.
+- Privileged finance and operations actions require a recently verified MFA challenge, not merely a client-supplied boolean.
+
+## Account lifecycle
+
+- New customer accounts remain PENDING until the chosen verification process succeeds.
+- Suspended or closed accounts cannot refresh sessions.
+- Merchant membership and driver assignment are loaded from active database relations; a role alone does not grant access to every tenant.
+- Password changes, recovery, role changes, merchant membership changes, and MFA changes must be audited and revoke sessions where appropriate.
+
+## Database rollout
+
+The Prisma schema now contains `RefreshToken`, which stores hashes and revocation/rotation metadata. This is a schema change only. No migration has been applied and no production database has been created or modified. Before enabling auth, generate and review a migration in a controlled environment, back up existing data, apply it to a non-production database, and test rotation, replay detection, logout, suspension, and recovery.
+
+## Launch blockers
+
+Authentication remains disabled until credential verification, email/phone verification, cookie/CSRF policy, rate limiting, MFA enrollment/recovery, session rotation service, security tests, monitoring, and a reviewed database migration are implemented.
