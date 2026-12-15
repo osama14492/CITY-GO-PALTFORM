@@ -25,7 +25,7 @@ export async function GET(
         logoUrl: true,
         coverUrl: true,
         openingHours: true,
-        serviceAreas: { where: { isActive: true }, select: { id: true, name: true, city: true } },
+        serviceAreas: { where: { isActive: true }, select: { id: true, name: true, city: true, boundary: true } },
         products: {
           where: { status: "ACTIVE" },
           select: {
@@ -52,8 +52,13 @@ export async function GET(
       if (product.category) categories.set(product.category.id, product.category);
     }
 
+    const configuredFee = process.env.CITYGO_DELIVERY_FEE_MINOR;
+    const deliveryFeeConfigured = typeof configuredFee === "string" && /^\d{1,15}$/.test(configuredFee);
+    const deliveryAvailable = deliveryFeeConfigured && merchant.serviceAreas.some((area) => area.boundary !== null);
+
     return NextResponse.json({
-      merchant: { id: merchant.id, displayName: merchant.displayName, slug: merchant.slug, logoUrl: merchant.logoUrl, coverUrl: merchant.coverUrl, openingHours: merchant.openingHours, serviceAreas: merchant.serviceAreas },
+      deliveryAvailable,
+      merchant: { id: merchant.id, displayName: merchant.displayName, slug: merchant.slug, logoUrl: merchant.logoUrl, coverUrl: merchant.coverUrl, openingHours: merchant.openingHours, serviceAreas: merchant.serviceAreas.map(({ id, name, city }) => ({ id, name, city })) },
       categories: [...categories.values()].sort((a, b) => a.sortOrder - b.sortOrder || a.nameEn.localeCompare(b.nameEn)),
       products: merchant.products.map(({ priceMinor, ...product }) => ({
         ...product,

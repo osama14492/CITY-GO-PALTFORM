@@ -11,8 +11,9 @@ type Product = {
   description: string | null; priceMinor: string; currency: string;
 };
 type CartLine = { product: Product; quantity: number };
-type Catalog = { merchant: Merchant & { coverUrl?: string | null; openingHours?: { day: string; closed: boolean; open: string; close: string }[] | null; serviceAreas?: { id: string; name: string; city: string }[] }; categories: Category[]; products: Product[] };
+type Catalog = { deliveryAvailable?: boolean; merchant: Merchant & { coverUrl?: string | null; openingHours?: { day: string; closed: boolean; open: string; close: string }[] | null; serviceAreas?: { id: string; name: string; city: string }[] }; categories: Category[]; products: Product[] };
 type ApiError = { error?: string };
+type SavedAddress = { id: string; label: string | null; recipient: string; phone: string; addressLine: string; area: string; city: string; latitude: string | null; longitude: string | null };
 
 function money(minor: string, currency: string, lang: "ar" | "en") {
   const amount = Number(minor) / 100;
@@ -39,6 +40,11 @@ export default function StorePage() {
   const [notice, setNotice] = useState("");
   const [orderCode, setOrderCode] = useState("");
   const [showCart, setShowCart] = useState(false);
+  const [fulfillmentType, setFulfillmentType] = useState<"PICKUP" | "DELIVERY">("PICKUP");
+  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState("");
+  const [customerNote, setCustomerNote] = useState("");
+  const [orderTotal, setOrderTotal] = useState("");
   const ar = lang === "ar";
   const t = (a: string, e: string) => ar ? a : e;
 
@@ -75,7 +81,17 @@ export default function StorePage() {
       const response = await fetch(`/api/v1/merchants/${merchant.id}/catalog`, { cache: "no-store" });
       const body = await response.json();
       if (!response.ok) throw new Error((body as ApiError).error || "CATALOG_UNAVAILABLE");
-      setCatalog(body as Catalog);
+      const nextCatalog = body as Catalog & { deliveryAvailable?: boolean };
+      setCatalog(nextCatalog);
+      setFulfillmentType("PICKUP");
+      setCustomerNote("");
+      setSelectedAddressId("");
+      setOrderTotal("");
+      const addressResponse = await fetch("/api/v1/me/addresses", { cache: "no-store", credentials: "same-origin" });
+      if (addressResponse.ok) {
+        const addressBody = await addressResponse.json() as { data: SavedAddress[] };
+        setAddresses(addressBody.data);
+      } else { setAddresses([]); }
       setShowCart(false);
     } catch {
       setNotice(t("تعذر تحميل قائمة المتجر.", "Could not load this store's catalog."));
@@ -96,6 +112,10 @@ export default function StorePage() {
 
   async function checkout() {
     if (!catalog || cart.length === 0 || mixedCurrency) return;
+    if (fulfillmentType === "DELIVERY" && (!selectedAddressId || !addresses.some((address) => address.id === selectedAddressId && address.latitude !== null && address.longitude !== null))) {
+      setNotice(t("اختر عنواناً محفوظاً يحتوي على موقع جغرافي دقيق، أو أضف موقعك من صفحة حسابي.", "Choose a saved address with GPS coordinates, or add your location from My Account."));
+      return;
+    }
     setBusy(true);
     setNotice("");
     try {
@@ -108,7 +128,9 @@ export default function StorePage() {
         },
         body: JSON.stringify({
           merchantId: catalog.merchant.id,
-          fulfillmentType: "PICKUP",
+          fulfillmentType,
+          ...(fulfillmentType === "DELIVERY" ? { addressId: selectedAddressId } : {}),
+          ...(customerNote.trim() ? { customerNote: customerNote.trim() } : {}),
           items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
         }),
       });
@@ -126,11 +148,17 @@ export default function StorePage() {
           MERCHANT_UNAVAILABLE: t("المتجر لم يعد متاحاً لاستقبال الطلبات.", "This store is no longer accepting orders."),
           PRODUCT_NOT_FOUND_OR_WRONG_MERCHANT: t("أحد المنتجات لم يعد متاحاً. حدّث القائمة.", "A product is no longer available. Refresh the catalog."),
           DELIVERY_POLICY_NOT_CONFIGURED: t("سياسة التوصيل لم تُفعّل بعد.", "Delivery policy is not enabled yet."),
+          DELIVERY_UNAVAILABLE: t("إعدادات رسوم أو مناطق التوصيل غير مكتملة حالياً.", "Delivery fees or service-area settings are incomplete."),
+          OUTSIDE_SERVICE_AREA: t("عنوانك خارج نطاق توصيل هذا المتجر.", "Your address is outside this store’s delivery area."),
+          DELIVERY_ADDRESS_LOCATION_REQUIRED: t("حدد موقع العنوان باستخدام GPS من صفحة حسابي.", "Set the address GPS location from My Account."),
+          DELIVERY_AREA_INACTIVE_OR_MISMATCHED: t("منطقة التوصيل غير متاحة لهذا المتجر حالياً.", "This delivery area is not currently available for this store."),
+          ADDRESS_NOT_FOUND: t("عنوان التوصيل غير موجود في حسابك. حدّث العناوين.", "The selected delivery address was not found. Refresh your addresses."),
           NOT_AUTHORIZED: t("هذا الحساب غير مفعّل كحساب عميل.", "This account is not enabled as a customer."),
         };
         throw new Error(messages[code] || t("لم يتم إنشاء الطلب. (" + code + ")", "Order could not be created. (" + code + ")"));
       }
       setOrderCode(body.publicCode);
+      setOrderTotal(typeof body.totalMinor === "string" && typeof body.currency === "string" ? money(body.totalMinor, body.currency, lang) : "");
       setCart([]);
       setShowCart(false);
     } catch (error) {
@@ -158,7 +186,7 @@ export default function StorePage() {
       </section>
 
       {notice && <div className="store-notice" role="status">{notice}</div>}
-      {orderCode && <div className="store-success"><strong>{t("تم تسجيل طلب الاستلام بنجاح", "Pickup order placed successfully")}</strong><span>{t("رقم الطلب:", "Order number:")} {orderCode}</span><a href="/workspace">{t("متابعة طلباتي", "View my orders")}</a></div>}
+      {orderCode && <div className="store-success"><strong>{t("تم تسجيل طلبك بنجاح", "Your order was placed successfully")}</strong><span>{t("رقم الطلب:", "Order number:")} {orderCode}</span>{orderTotal && <span>{t("الإجمالي المعتمد:", "Confirmed total:")} {orderTotal}</span>}<a href="/workspace">{t("متابعة طلباتي", "View my orders")}</a></div>}
 
       {!catalog ? (
         <section className="store-section">
@@ -257,8 +285,11 @@ export default function StorePage() {
             <><div className="store-cart-lines">{cart.map((line) => <div className="store-cart-line" key={line.product.id}><div><strong>{ar ? line.product.nameAr : line.product.nameEn}</strong><small>{money(line.product.priceMinor, line.product.currency, lang)}</small></div><div className="store-quantity"><button onClick={() => changeQuantity(line.product, -1)}>−</button><span>{line.quantity}</span><button onClick={() => changeQuantity(line.product, 1)}>+</button></div></div>)}</div>
               {mixedCurrency ? <p className="store-warning">{t("لا يمكن جمع عملات مختلفة في طلب واحد. أفرغ السلة وابدأ بمتجر بعملة واحدة.", "A single order cannot mix currencies. Clear the cart and use one currency.")}</p> :
                 <div className="store-cart-total"><span>{t("الإجمالي قبل أي رسوم", "Subtotal before any fees")}</span><strong>{money(cartTotal, cartCurrency, lang)}</strong></div>}
-              <div className="store-pickup-note">{t("الطلب المتاح حالياً: استلام من المتجر. التوصيل يُفعّل بعد اعتماد مناطق ورسوم التوصيل.", "Currently available: store pickup. Delivery will be enabled after service areas and delivery fees are approved.")}</div>
-              <button className="store-place-order" disabled={busy || mixedCurrency} onClick={checkout}>{busy ? t("جارٍ إرسال الطلب...", "Placing order...") : t("تأكيد طلب الاستلام", "Place pickup order")}</button>
+              <div className="store-fulfillment-options"><strong>{t("طريقة الاستلام", "Fulfillment")}</strong><label><input type="radio" name="fulfillment" checked={fulfillmentType === "PICKUP"} onChange={() => setFulfillmentType("PICKUP")} /> {t("استلام من المتجر", "Store pickup")}</label>{catalog?.deliveryAvailable && (catalog?.merchant?.serviceAreas?.length ?? 0) > 0 ? <label><input type="radio" name="fulfillment" checked={fulfillmentType === "DELIVERY"} onChange={() => setFulfillmentType("DELIVERY")} /> {t("توصيل إلى عنواني", "Deliver to my address")}</label> : <small>{t("التوصيل غير متاح حالياً لهذا المتجر.", "Delivery is not currently enabled for this store.")}</small>}</div>
+              {fulfillmentType === "DELIVERY" && <label className="store-address-select">{t("عنوان التوصيل", "Delivery address")}<select value={selectedAddressId} onChange={(event) => setSelectedAddressId(event.target.value)}><option value="">{t("اختر عنواناً محفوظاً", "Choose a saved address")}</option>{addresses.map((address) => <option key={address.id} value={address.id}>{address.label || address.recipient} — {address.area}، {address.city}{address.latitude && address.longitude ? "" : t(" (بدون موقع GPS)", " (GPS missing)")}</option>)}</select>{addresses.length === 0 && <small>{t("سجّل الدخول وأضف عنواناً وموقعه من صفحة حسابي.", "Sign in and add an address with GPS location from My Account.")}</small>}<a href="/account">{t("إدارة عناويني وتحديد موقعي", "Manage addresses and set my location")}</a></label>}
+              <label className="store-address-select">{t("ملاحظة للمتجر أو المندوب (اختياري)", "Note for the store or courier (optional)")}<textarea value={customerNote} onChange={(event) => setCustomerNote(event.target.value)} maxLength={1000} rows={3} /></label>
+              <div className="store-pickup-note">{fulfillmentType === "DELIVERY" ? t("سيتم التحقق من موقعك ومنطقة الخدمة وحساب رسوم التوصيل على الخادم قبل تأكيد الطلب.", "Your location, service area, and delivery fee will be validated by the server before the order is confirmed.") : t("الطلب متاح للاستلام من المتجر دون رسوم توصيل.", "Pickup from the store; no delivery fee applies.")}</div>
+              <button className="store-place-order" disabled={busy || mixedCurrency} onClick={checkout}>{busy ? t("جارٍ إرسال الطلب...", "Placing order...") : fulfillmentType === "DELIVERY" ? t("تأكيد طلب التوصيل", "Place delivery order") : t("تأكيد طلب الاستلام", "Place pickup order")}</button>
               <a className="store-login-hint" href="/workspace">{t("تحتاج إلى تسجيل الدخول قبل تأكيد الطلب", "Sign in is required before checkout")}</a>
             </>}
         </aside>
