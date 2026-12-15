@@ -11,6 +11,60 @@ import { parseMerchantProductInput } from "../../../../../backend/merchant/produ
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+
+export async function GET(request: NextRequest) {
+  const config = getAuthHttpConfig();
+  if (!config) return authJson({ error: "AUTH_NOT_CONFIGURED" }, 503);
+  const actor = await resolveRequestActor(request, prisma, config.accessSecret);
+  if (!actor) return authJson({ error: "UNAUTHENTICATED" }, 401);
+
+  const merchantId = request.nextUrl.searchParams.get("merchantId") ?? "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(merchantId)) {
+    return authJson({ error: "INVALID_MERCHANT_ID" }, 400);
+  }
+  if (!hasMerchantPermission(actor, merchantId, "catalog:read")) {
+    return authJson({ error: "FORBIDDEN" }, 403);
+  }
+
+  try {
+    const [merchant, categories, products] = await prisma.$transaction([
+      prisma.merchant.findFirst({
+        where: { id: merchantId, status: "ACTIVE" },
+        select: { id: true, displayName: true, slug: true },
+      }),
+      prisma.category.findMany({
+        where: { products: { some: { merchantId } } },
+        select: { id: true, nameAr: true, nameEn: true, sortOrder: true },
+        orderBy: [{ sortOrder: "asc" }, { nameEn: "asc" }],
+      }),
+      prisma.product.findMany({
+        where: { merchantId },
+        select: {
+          id: true, categoryId: true, nameAr: true, nameEn: true, description: true,
+          priceMinor: true, currency: true, status: true, updatedAt: true,
+          category: { select: { id: true, nameAr: true, nameEn: true } },
+        },
+        orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+        take: 200,
+      }),
+    ]);
+    if (!merchant) return authJson({ error: "MERCHANT_NOT_FOUND" }, 404);
+
+    return authJson({
+      merchant,
+      categories,
+      products: products.map((product) => ({
+        ...product,
+        priceMinor: product.priceMinor.toString(),
+        updatedAt: product.updatedAt.toISOString(),
+      })),
+      pagination: { limit: 200, returned: products.length },
+    });
+  } catch {
+    return authJson({ error: "MERCHANT_CATALOG_UNAVAILABLE" }, 503);
+  }
+}
+
 export async function POST(request: NextRequest) {
   const config = getAuthHttpConfig();
   if (!config) return authJson({ error: "AUTH_NOT_CONFIGURED" }, 503);
