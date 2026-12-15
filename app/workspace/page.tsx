@@ -164,7 +164,7 @@ export default function WorkspacePage() {
         if (chosen) {
           const canReadOrders = chosen.permissions.includes("orders:read");
           const canReadCatalogForMerchant = chosen.permissions.includes("catalog:read");
-          setMerchantSection(canReadOrders ? "orders" : "catalog");
+          if (chosen.id !== merchantId) setMerchantSection(canReadOrders ? "orders" : "catalog");
           setCatalogLoading(canReadCatalogForMerchant);
           const [result, catalog] = await Promise.all([
             canReadOrders
