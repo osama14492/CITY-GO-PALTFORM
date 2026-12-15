@@ -11,9 +11,10 @@ type User = {
 };
 type Order = {
   id: string; publicCode: string; status: string; currency: string; totalMinor: string;
-  createdAt: string; merchant?: { displayName: string };
+  createdAt: string; fulfillmentType?: string; customerNote?: string | null; merchant?: { displayName: string };
   customer?: { displayName: string };
-  address?: { recipient: string; addressLine: string; area: string; city: string };
+  address?: { recipient: string; phone?: string; addressLine: string; area: string; city: string; instructions?: string | null };
+  history?: { fromStatus: string | null; toStatus: string; note: string | null; createdAt: string }[];
   items: { id?: string; productName: string; quantity: number }[];
 };
 type Merchant = { id: string; displayName: string; permissions: string[]; orderCount: number };
@@ -184,10 +185,10 @@ export default function WorkspacePage() {
     catch (err) { setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED")); }
     setUser(null); setOrders([]); setTasks([]); setMerchants([]); setBusy(false);
   }
-  async function changeOrder(orderId: string, status: string) {
+  async function changeOrder(orderId: string, status: string, reason?: string) {
     setBusy(true); setError("");
     try {
-      await request(`/api/v1/orders/${orderId}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+      await request(`/api/v1/orders/${orderId}/status`, { method: "PATCH", body: JSON.stringify({ status, ...(reason ? { reason } : {}) }) });
       if (user) await loadData(user, view, merchantId);
     } catch (err) { setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED")); }
     finally { setBusy(false); }
@@ -257,14 +258,14 @@ export default function WorkspacePage() {
 
       {view === "customer" && canCustomer && <section className="live-panel">
         <div className="live-panel-heading"><div><span className="live-eyebrow">CUSTOMER ACCOUNT</span><h2>طلباتي</h2></div><button onClick={() => void loadData(user, "customer")} disabled={busy}>تحديث ↻</button></div>
-        {orders.length === 0 ? <div className="live-empty">لا توجد طلبات مرتبطة بحسابك حتى الآن.</div> : <div className="live-order-list">{orders.map((order) => <article className="live-order" key={order.id}><div className="live-order-top"><b>{order.publicCode}</b><span>{statusLabel(order.status)}</span></div><p>{order.merchant?.displayName ?? "CITY GO"} · {new Date(order.createdAt).toLocaleString("ar-EG")}</p><div className="live-order-items">{order.items.map((item, i) => <span key={item.id ?? i}>{item.productName} × {item.quantity}</span>)}</div><strong>{money(order.totalMinor, order.currency)}</strong></article>)}</div>}
+        {orders.length === 0 ? <div className="live-empty">لا توجد طلبات مرتبطة بحسابك حتى الآن.</div> : <div className="live-order-list">{orders.map((order) => <article className="live-order" key={order.id}><div className="live-order-top"><b>{order.publicCode}</b><span>{statusLabel(order.status)}</span></div><p>{order.merchant?.displayName ?? "CITY GO"} · {new Date(order.createdAt).toLocaleString("ar-EG")}</p><div className="live-order-items">{order.items.map((item, i) => <span key={item.id ?? i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-customer-order-meta"><span>{order.fulfillmentType === "DELIVERY" ? "توصيل" : "استلام من المتجر"}</span>{order.address && <span>{[order.address.addressLine,order.address.area,order.address.city].filter(Boolean).join("، ")}</span>}</div><strong>{money(order.totalMinor, order.currency)}</strong>{order.history && order.history.length>0 && <details className="live-order-history"><summary>سجل تحديثات الطلب ({order.history.length})</summary><ol>{order.history.map((entry,i)=><li key={i}><b>{statusLabel(entry.toStatus)}</b><time>{new Date(entry.createdAt).toLocaleString("ar-EG")}</time>{entry.note&&<small>{entry.note}</small>}</li>)}</ol></details>}{(order.status === "PENDING_MERCHANT" || order.status === "ACCEPTED") && <button className="live-cancel-order" disabled={busy} onClick={()=>{if(window.confirm("هل تريد إلغاء هذا الطلب؟"))void changeOrder(order.id,"CANCELLED","ألغى العميل الطلب من حسابه");}}>إلغاء الطلب</button>}</article>)}</div>}
       </section>}
 
       {view === "merchant" && canMerchant && <section className="live-panel">
         <div className="live-panel-heading"><div><span className="live-eyebrow">MERCHANT WORKSPACE</span><h2>طلبات المتجر</h2></div><button onClick={() => user && void loadData(user, "merchant", merchantId)} disabled={busy}>تحديث ↻</button></div>
         {merchants.length > 1 && <label className="live-select-label">المتجر<select value={merchantId} onChange={(e) => { setMerchantId(e.target.value); if (user) void loadData(user, "merchant", e.target.value); }}>{merchants.map((m) => <option value={m.id} key={m.id}>{m.displayName}</option>)}</select></label>}
         {!merchants.length ? <div className="live-empty">لا يوجد متجر نشط مرتبط بهذا الحساب.</div> : orders.length === 0 ? <div className="live-empty">لا توجد طلبات حالياً لهذا المتجر.</div> : <div className="live-order-list">{orders.map((order) => <article className="live-order" key={order.id}><div className="live-order-top"><b>{order.publicCode}</b><span>{statusLabel(order.status)}</span></div><p>العميل: {order.customer?.displayName ?? "—"} · {new Date(order.createdAt).toLocaleString("ar-EG")}</p><div className="live-order-items">{order.items.map((item, i) => <span key={item.id ?? i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-order-bottom"><strong>{money(order.totalMinor, order.currency)}</strong><div className="live-order-actions">
-          {order.status === "PENDING_MERCHANT" && <><button onClick={() => changeOrder(order.id, "ACCEPTED")} disabled={busy}>قبول الطلب</button><button className="danger" onClick={() => changeOrder(order.id, "REJECTED")} disabled={busy}>رفض</button></>}
+          {order.status === "PENDING_MERCHANT" && <><button onClick={() => changeOrder(order.id, "ACCEPTED")} disabled={busy}>قبول الطلب</button><button className="danger" onClick={() => { const reason=window.prompt("اكتب سبب رفض الطلب:"); if(reason&&reason.trim().length>=3) void changeOrder(order.id,"REJECTED",reason.trim()); }} disabled={busy}>رفض</button></>}
           {order.status === "ACCEPTED" && <button onClick={() => changeOrder(order.id, "PREPARING")} disabled={busy}>بدء التجهيز</button>}
           {order.status === "PREPARING" && <button onClick={() => changeOrder(order.id, "READY_FOR_PICKUP")} disabled={busy}>جاهز للاستلام</button>}
         </div></div></article>)}</div>}
