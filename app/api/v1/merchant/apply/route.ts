@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function clean(value: unknown, max: number): string {
-  return typeof value === "string" ? value.trim().replace(/\\s+/g, " ").slice(0, max) : "";
+  return typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
 }
 
 export async function POST(request: NextRequest) {
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
   const legalName = clean(input.legalName, 160);
   const displayName = clean(input.displayName, 100);
   const phone = clean(input.phone, 24);
-  if (legalName.length < 2 || displayName.length < 2 || (phone && !/^\\+?[0-9 ()-]{7,24}$/.test(phone))) {
+  if (legalName.length < 2 || displayName.length < 2 || (phone && !/^\+?[0-9 ()-]{7,24}$/.test(phone))) {
     return authJson({ error: "INVALID_INPUT" }, 400);
   }
 
