@@ -34,7 +34,7 @@ export async function transitionOrder(
     return await db.$transaction(async (tx: Prisma.TransactionClient) => {
       const current = await tx.order.findUnique({
         where: { id: command.orderId },
-        include: { deliveryTask: { select: { driverId: true } } },
+        include: { deliveryTask: { select: { id: true, driverId: true, status: true } } },
       });
       if (!current) return { ok: false, code: "NOT_FOUND" } as const;
 
