@@ -18,14 +18,16 @@
     "next": "15.5.29",
     "react": "19.1.1",
     "react-dom": "19.1.1",
-    "@prisma/client": "6.19.1"
+    "@prisma/client": "6.19.1",
+    "nodemailer": "^7.0.10"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.7",
     "typescript": "^5.8.3",
-    "prisma": "6.19.1"
+    "prisma": "6.19.1",
+    "@types/nodemailer": "^6.4.17"
   },
   "prisma": {
     "seed": "node backend/prisma/seed.cjs"
