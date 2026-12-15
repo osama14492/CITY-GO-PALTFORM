@@ -9,6 +9,7 @@ All routes require a valid server-issued access session. Identity, roles, mercha
 ## Driver
 - GET /api/v1/driver/me — the signed-in driver's profile and availability status.
 - GET /api/v1/driver/tasks?status=ASSIGNED|ACCEPTED|PICKED_UP — only tasks assigned to the authenticated driver's database profile. Defaults to all active task states and is capped at 50 records. Delivery contact/address details are returned only for the assigned driver's tasks.
+- POST /api/v1/driver/tasks/:taskId/accept — accepts only a task already assigned to the authenticated driver profile. The operation is transactional, rate-limited, CSRF/origin protected, audited and safely repeatable. It does not change the order status; the driver separately marks pickup through the order status endpoint.
 
 Driver task reads are scoped to the authenticated driver. Order status changes use PATCH /api/v1/orders/:orderId/status and the serializable transition service; pickup/delivery updates synchronize the delivery task and release driver availability on completion/cancellation. Operations dispatch uses POST /api/v1/admin/orders/:orderId/assign-driver and requires an MFA-verified operations administrator. Assignment atomically claims an AVAILABLE driver, links the task, advances the order, and writes history/audit records. No endpoint permits clients to submit user IDs or merchant IDs as identity claims, or order totals.
 
