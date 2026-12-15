@@ -76,16 +76,16 @@ export type Permission =
 
 const rolePermissions: Record<AppRole, readonly Permission[]> = {
   CUSTOMER: ["catalog:read", "profile:write:self", "address:write:self", "order:create:self", "order:read:self", "order:cancel:self"],
-  MERCHANT_OWNER: ["catalog:read", "order:read:merchant", "order:manage:merchant", "merchant:catalog:manage"],
-  MERCHANT_STAFF: ["catalog:read", "order:read:merchant", "order:manage:merchant", "merchant:catalog:manage"],
-  DRIVER: ["catalog:read", "order:read:assigned", "order:manage:assigned"],
-  SUPPORT: ["catalog:read", "audit:read", "order:read:support-limited"],
+  MERCHANT_OWNER: ["catalog:read", "profile:write:self", "order:read:merchant", "order:manage:merchant", "merchant:catalog:manage"],
+  MERCHANT_STAFF: ["catalog:read", "profile:write:self", "order:read:merchant", "order:manage:merchant", "merchant:catalog:manage"],
+  DRIVER: ["catalog:read", "profile:write:self", "order:read:assigned", "order:manage:assigned"],
+  SUPPORT: ["catalog:read", "profile:write:self", "audit:read", "order:read:support-limited"],
   OPERATIONS_ADMIN: [
     "catalog:read", "order:read:merchant", "order:manage:merchant",
     "order:read:assigned", "order:manage:assigned", "order:read:operations", "merchant:catalog:manage", "merchant:approve",
     "merchant:suspend", "user:suspend", "audit:read",
   ],
-  FINANCE_ADMIN: ["catalog:read", "finance:read", "finance:write", "audit:read", "order:read:finance-limited"],
+  FINANCE_ADMIN: ["catalog:read", "profile:write:self", "finance:read", "finance:write", "audit:read", "order:read:finance-limited"],
 };
 
 export function hasPermission(actor: AuthenticatedActor, permission: Permission): boolean {
