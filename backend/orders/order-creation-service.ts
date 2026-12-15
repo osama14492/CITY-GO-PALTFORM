@@ -174,7 +174,7 @@ export async function createOrder(
         where: { actorId_key: { actorId: actor.userId, key } },
         data: { state: "COMPLETED", resourceId: order.id, responseStatus: 201, responseBody: body },
       });
-      return { ok: true, replayed: false, statusCode: 201, body };
+      return { ok: true as const, replayed: false, statusCode: 201 as const, body };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2002" || error.code === "P2034")) {
