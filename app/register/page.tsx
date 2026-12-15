@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import "./account.css";
+import "../account/account.css";
 
 export default function RegisterPage() {
   const [displayName,setDisplayName]=useState("");
