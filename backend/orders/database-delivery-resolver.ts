@@ -63,7 +63,7 @@ export function createDatabaseDeliveryResolver(
     } catch {
       return { ok: false, code: "DELIVERY_UNAVAILABLE" };
     }
-    if (feeMinor === null || feeMinor < 0n) {
+    if (feeMinor === null || feeMinor < BigInt(0)) {
       return { ok: false, code: "DELIVERY_UNAVAILABLE" };
     }
 
