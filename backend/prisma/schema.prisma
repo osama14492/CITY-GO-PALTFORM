@@ -7,6 +7,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum VerificationChannel {
+  EMAIL
+  PHONE
+}
+
 enum UserStatus {
   PENDING
   ACTIVE
@@ -79,6 +84,8 @@ model User {
   status       UserStatus   @default(PENDING)
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
+  emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
   roles        UserRole[]
   customer     CustomerProfile?
   merchantMemberships MerchantMember[]
@@ -86,6 +93,7 @@ model User {
   addresses    Address[]
   placedOrders Order[]      @relation("CustomerOrders")
   auditEvents  AuditLog[]   @relation("AuditActor")
+  verificationChallenges VerificationChallenge[]
   refreshTokens RefreshToken[]
   idempotencyRecords IdempotencyRecord[]
 }
@@ -356,4 +364,20 @@ model AuthRateLimitBucket {
 
   @@index([expiresAt])
   @@index([blockedUntil])
+}
+
+
+/// One-time contact verification challenges. Only a SHA-256 token hash is stored.
+model VerificationChallenge {
+  id         String             @id @default(uuid()) @db.Uuid
+  userId     String             @db.Uuid
+  channel    VerificationChannel
+  tokenHash  String             @unique @db.VarChar(64)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime           @default(now())
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, channel, consumedAt])
+  @@index([expiresAt])
 }
