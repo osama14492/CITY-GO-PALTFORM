@@ -27,22 +27,25 @@ export async function startSession(
   now: Date = new Date(),
 ): Promise<IssuedSession | SessionFailure> {
   try {
-    const user = await database.user.findUnique({
-      where: { id: userId },
-      select: { id: true, status: true },
-    });
-    if (!user || user.status !== "ACTIVE") return { ok: false, code: "INVALID_SESSION" };
-
     const secret = createRefreshTokenSecret();
     const familyId = randomUUID();
-    await database.refreshToken.create({
-      data: {
-        userId: user.id,
-        tokenHash: secret.tokenHash,
-        familyId,
-        expiresAt: new Date(now.getTime() + REFRESH_LIFETIME_MS),
-      },
-    });
+    const user = await database.$transaction(async (tx) => {
+      const activeUser = await tx.user.findUnique({
+        where: { id: userId },
+        select: { id: true, status: true },
+      });
+      if (!activeUser || activeUser.status !== "ACTIVE") return null;
+      await tx.refreshToken.create({
+        data: {
+          userId: activeUser.id,
+          tokenHash: secret.tokenHash,
+          familyId,
+          expiresAt: new Date(now.getTime() + REFRESH_LIFETIME_MS),
+        },
+      });
+      return activeUser;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    if (!user) return { ok: false, code: "INVALID_SESSION" };
     return {
       ok: true,
       userId: user.id,
