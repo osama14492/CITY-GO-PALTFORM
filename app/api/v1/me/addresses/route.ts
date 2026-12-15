@@ -78,7 +78,18 @@ export async function POST(request: NextRequest) {
   try {
     const address = await prisma.$transaction(async (tx) => {
       const created = await tx.address.create({
-        data: { ...parsed.value, userId: actor.userId },
+        data: {
+          userId: actor.userId,
+          recipient: parsed.value.recipient!,
+          phone: parsed.value.phone!,
+          addressLine: parsed.value.addressLine!,
+          area: parsed.value.area!,
+          city: parsed.value.city ?? "Hurghada",
+          label: parsed.value.label ?? null,
+          instructions: parsed.value.instructions ?? null,
+          latitude: parsed.value.latitude ?? null,
+          longitude: parsed.value.longitude ?? null,
+        },
         select: {
           id: true, label: true, recipient: true, phone: true, addressLine: true,
           area: true, city: true, instructions: true, latitude: true, longitude: true, createdAt: true,
