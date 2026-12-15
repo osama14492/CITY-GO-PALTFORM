@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
       try {
         await sendSecurityEmail({ to: issued.destination, kind: "verification", token: issued.token, expiresAt: issued.expiresAt });
       } catch {
-        return authJson({ error: "EMAIL_DELIVERY_UNAVAILABLE" }, 503);
+        // Keep this public endpoint independent of account existence and provider state.
       }
     }
   }
