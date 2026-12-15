@@ -77,6 +77,20 @@ export async function transitionOrder(
       });
       if (changed.count !== 1) return { ok: false, code: "CONCURRENT_CHANGE" } as const;
 
+      if (current.deliveryTask && (command.to === "PICKED_UP" || command.to === "DELIVERED" || command.to === "CANCELLED")) {
+        const taskStatus = command.to === "PICKED_UP" ? "PICKED_UP"
+          : command.to === "DELIVERED" ? "DELIVERED" : "CANCELLED";
+        const taskUpdate = await tx.deliveryTask.updateMany({
+          where: { id: current.deliveryTask.id, status: current.deliveryTask.status },
+          data: {
+            status: taskStatus,
+            ...(command.to === "PICKED_UP" ? { pickedAt: new Date() } : {}),
+            ...(command.to === "DELIVERED" ? { deliveredAt: new Date() } : {}),
+          },
+        });
+        if (taskUpdate.count !== 1) return { ok: false, code: "CONCURRENT_CHANGE" } as const;
+      }
+
       const changedAt = new Date();
       await tx.orderStatusHistory.create({
         data: {
