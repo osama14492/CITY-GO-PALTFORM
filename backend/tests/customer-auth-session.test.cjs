@@ -30,12 +30,12 @@ const cookies = loadTs("../auth/cookie-security.ts");
 test("password hashes use salted scrypt and verify without storing plaintext", async () => {
   const first = await password.hashPassword("A-long-and-unique-passphrase-42");
   const second = await password.hashPassword("A-long-and-unique-passphrase-42");
-  assert.match(first, /^scrypt\\$32768\\$8\\$1\\$/);
+  assert.match(first, /^scrypt\$32768\$8\$1\$/);
   assert.notEqual(first, second);
   assert.equal(await password.verifyPassword("A-long-and-unique-passphrase-42", first), true);
   assert.equal(await password.verifyPassword("incorrect-password", first), false);
   assert.equal(await password.verifyPassword("A-long-and-unique-passphrase-42", null), false);
-  assert.throws(() => password.hashPassword("short"), /Password/);
+  await assert.rejects(() => password.hashPassword("short"), /Password/);
 });
 
 test("password verifier rejects malformed or unsupported scrypt parameters", async () => {
@@ -64,7 +64,7 @@ test("cookie policy uses Secure, HttpOnly and SameSite=Lax correctly", () => {
   for (const item of result) {
     assert.match(item, /Secure/);
     assert.match(item, /SameSite=Lax/);
-    assert.match(item, /Path=\\//);
+    assert.ok(item.includes("Path=/"));
   }
   assert.equal(cookies.clearSessionCookies().length, 3);
 });
