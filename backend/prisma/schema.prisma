@@ -340,3 +340,20 @@ model IdempotencyRecord {
   @@index([state, expiresAt])
   @@index([resourceType, resourceId])
 }
+
+
+/// Distributed rate-limit buckets for public authentication endpoints.
+/// Keys are SHA-256 hashes; raw IPs and identifiers are never persisted.
+model AuthRateLimitBucket {
+  id              String   @id @default(uuid()) @db.Uuid
+  keyHash         String   @unique @db.VarChar(64)
+  windowStartedAt DateTime
+  attempts        Int      @default(0)
+  blockedUntil    DateTime?
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([expiresAt])
+  @@index([blockedUntil])
+}
