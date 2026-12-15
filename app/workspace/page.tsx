@@ -36,12 +36,14 @@ function priceToMinorUnits(value: string): string | null {
   const normalized = value.trim();
   if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(normalized)) return null;
   const [whole, fraction = ""] = normalized.split(".");
-  const minor = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
-  return minor > 0n ? minor.toString() : null;
+  const hundred = BigInt(100);
+  const minor = BigInt(whole) * hundred + BigInt((fraction + "00").slice(0, 2));
+  return minor > BigInt(0) ? minor.toString() : null;
 }
 function minorUnitsToPrice(value: string): string {
   const amount = BigInt(value);
-  return (amount / 100n).toString() + "." + (amount % 100n).toString().padStart(2, "0");
+  const hundred = BigInt(100);
+  return (amount / hundred).toString() + "." + (amount % hundred).toString().padStart(2, "0");
 }
 function productStatusLabel(status: string) {
   const labels: Record<string, string> = {
