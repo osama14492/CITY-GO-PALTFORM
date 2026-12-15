@@ -1,0 +1,158 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const Module = require("node:module");
+const ts = require("typescript");
+
+function loadTs(relativePath) {
+  const filename = path.resolve(__dirname, relativePath);
+  const source = fs.readFileSync(filename, "utf8");
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      esModuleInterop: true,
+    },
+  });
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = Module._nodeModulePaths(path.dirname(filename));
+  loaded._compile(compiled.outputText, filename);
+  return loaded.exports;
+}
+
+const auth = loadTs("../auth/authorization.ts");
+const order = loadTs("../orders/order-rules.ts");
+const inputs = loadTs("../auth/auth-input.ts");
+const sessions = loadTs("../auth/session-policy.ts");
+
+const targetOrder = {
+  customerId: "customer-1",
+  merchantId: "merchant-1",
+  assignedDriverProfileId: "driver-profile-1",
+};
+const actor = (overrides = {}) => ({
+  userId: "user-1",
+  roles: [],
+  merchantIds: [],
+  mfaVerified: false,
+  ...overrides,
+});
+
+test("customer can read only their own order", () => {
+  const owner = actor({ userId: "customer-1", roles: ["CUSTOMER"] });
+  assert.deepEqual(auth.resolveOrderReadScope(owner, targetOrder), { allowed: true, view: "customer" });
+  const stranger = actor({ roles: ["CUSTOMER"] });
+  assert.equal(auth.resolveOrderReadScope(stranger, targetOrder).allowed, false);
+});
+
+test("merchant access is scoped to active merchant membership", () => {
+  const member = actor({ roles: ["MERCHANT_OWNER"], merchantIds: ["merchant-1"] });
+  assert.equal(auth.canAccessMerchant(member, "merchant-1"), true);
+  assert.equal(auth.canAccessMerchant(member, "merchant-2"), false);
+  assert.equal(auth.resolveOrderReadScope(member, targetOrder).view, "merchant");
+});
+
+test("driver can read only an order assigned to their driver profile", () => {
+  const assigned = actor({ roles: ["DRIVER"], driverProfileId: "driver-profile-1" });
+  assert.equal(auth.resolveOrderReadScope(assigned, targetOrder).view, "driver");
+  const otherDriver = actor({ roles: ["DRIVER"], driverProfileId: "driver-profile-2" });
+  assert.equal(auth.resolveOrderReadScope(otherDriver, targetOrder).allowed, false);
+});
+
+test("support receives a limited projection and requires its explicit permission", () => {
+  const support = actor({ roles: ["SUPPORT"] });
+  assert.equal(auth.resolveOrderReadScope(support, targetOrder).view, "support_limited");
+  const projected = auth.projectSupportOrder({
+    id: "o1", publicCode: "CG-1", status: "ACCEPTED", createdAt: new Date(),
+    customerNote: "Leave at reception", phone: "01000000000", address: "private address",
+  });
+  assert.equal("phone" in projected, false);
+  assert.equal("address" in projected, false);
+});
+
+test("operations and finance require MFA for privileged order reads", () => {
+  const ops = actor({ roles: ["OPERATIONS_ADMIN"] });
+  assert.equal(auth.resolveOrderReadScope(ops, targetOrder).allowed, false);
+  assert.equal(auth.resolveOrderReadScope({ ...ops, mfaVerified: true }, targetOrder).view, "operations");
+  const finance = actor({ roles: ["FINANCE_ADMIN"] });
+  assert.equal(auth.resolveOrderReadScope(finance, targetOrder).allowed, false);
+  assert.equal(auth.resolveOrderReadScope({ ...finance, mfaVerified: true }, targetOrder).view, "finance_limited");
+});
+
+test("dispatch controls assignment and drivers control pickup/delivery", () => {
+  assert.equal(order.canTransitionOrder("READY_FOR_PICKUP", "ASSIGNED", "MERCHANT").allowed, false);
+  assert.equal(order.canTransitionOrder("READY_FOR_PICKUP", "ASSIGNED", "OPERATIONS").allowed, true);
+  assert.equal(order.canTransitionOrder("READY_FOR_PICKUP", "PICKED_UP", "MERCHANT").allowed, false);
+  assert.equal(order.canTransitionOrder("ASSIGNED", "PICKED_UP", "DRIVER").allowed, true);
+  assert.equal(order.canTransitionOrder("PICKED_UP", "DELIVERED", "DRIVER").allowed, true);
+  assert.equal(order.canTransitionOrder("DELIVERED", "CANCELLED", "OPERATIONS").allowed, false);
+});
+
+test("cancellation and rejection require a concise audit reason", () => {
+  assert.deepEqual(order.validateOrderTransitionRequest({
+    from: "PENDING_MERCHANT", to: "CANCELLED", actor: "CUSTOMER",
+  }), { valid: false, reason: "REASON_REQUIRED" });
+  assert.deepEqual(order.validateOrderTransitionRequest({
+    from: "PENDING_MERCHANT", to: "CANCELLED", actor: "CUSTOMER", reason: "Changed my mind",
+  }), { valid: true });
+  assert.deepEqual(order.validateOrderTransitionRequest({
+    from: "PENDING_MERCHANT", to: "CANCELLED", actor: "CUSTOMER", reason: "x".repeat(501),
+  }), { valid: false, reason: "REASON_TOO_LONG" });
+});
+
+test("order totals use integer minor units and reject invalid lines", () => {
+  assert.equal(order.calculateOrderTotalMinor([
+    { unitPriceMinor: 125n, quantity: 2 },
+    { unitPriceMinor: 50n, quantity: 1 },
+  ]), 300n);
+  assert.throws(() => order.calculateOrderTotalMinor([
+    { unitPriceMinor: -1n, quantity: 1 },
+  ]), RangeError);
+});
+
+test("idempotency keys must be bounded and URL-safe", () => {
+  assert.equal(order.validateIdempotencyKey("order:request:123456"), true);
+  assert.equal(order.validateIdempotencyKey("short"), false);
+  assert.equal(order.validateIdempotencyKey("invalid key with spaces"), false);
+});
+
+test("email and Egyptian phone inputs normalize consistently", () => {
+  assert.deepEqual(inputs.normalizeEmail("  USER@Example.com "), { valid: true, value: "user@example.com" });
+  assert.equal(inputs.normalizeEmail("not-an-email").valid, false);
+  assert.deepEqual(inputs.normalizeEgyptianPhone("010 1234 5678"), { valid: true, value: "+201012345678" });
+  assert.deepEqual(inputs.normalizeEgyptianPhone("+20 1012345678"), { valid: true, value: "+201012345678" });
+  assert.equal(inputs.normalizeEgyptianPhone("12345").valid, false);
+});
+
+test("password and display-name policies reject unsafe inputs", () => {
+  assert.equal(inputs.validatePasswordPolicy("A-long-and-unique-passphrase-42").valid, true);
+  assert.equal(inputs.validatePasswordPolicy("123456").valid, false);
+  assert.equal(inputs.validateDisplayName("  CITY   GO  ").value, "CITY GO");
+  assert.equal(inputs.validateDisplayName("<script>").valid, false);
+});
+
+test("refresh sessions reject replay, revocation, expiry and invalid timestamps", () => {
+  const now = new Date("2026-12-15T12:00:00.000Z");
+  const active = { expiresAt: new Date("2026-12-16T12:00:00.000Z"), consumedAt: null, revokedAt: null };
+  assert.deepEqual(sessions.evaluateRefreshSession(active, now), { allowed: true });
+  assert.deepEqual(sessions.evaluateRefreshSession({ ...active, consumedAt: now }, now), {
+    allowed: false, reason: "REPLAY_DETECTED",
+  });
+  assert.deepEqual(sessions.evaluateRefreshSession({ ...active, revokedAt: now }, now), {
+    allowed: false, reason: "REVOKED",
+  });
+  assert.deepEqual(sessions.evaluateRefreshSession({ ...active, expiresAt: now }, now), {
+    allowed: false, reason: "EXPIRED",
+  });
+  assert.deepEqual(sessions.evaluateRefreshSession({
+    ...active, expiresAt: new Date("invalid"),
+  }, now), { allowed: false, reason: "INVALID_STATE" });
+  assert.equal(sessions.shouldRevokeRefreshFamily({ allowed: false, reason: "REPLAY_DETECTED" }), true);
+});
+
+test("refresh token secret format is strict", () => {
+  assert.equal(sessions.isValidRefreshTokenSecret("a".repeat(43)), true);
+  assert.equal(sessions.isValidRefreshTokenSecret("short"), false);
+});
