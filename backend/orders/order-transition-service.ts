@@ -92,6 +92,12 @@ export async function transitionOrder(
           },
         });
         if (taskUpdate.count !== 1) return { ok: false, code: "CONCURRENT_CHANGE" } as const;
+        if ((command.to === "DELIVERED" || command.to === "CANCELLED") && current.deliveryTask.driverId) {
+          await tx.driverProfile.updateMany({
+            where: { id: current.deliveryTask.driverId, status: "BUSY" },
+            data: { status: "AVAILABLE" },
+          });
+        }
       }
 
       const changedAt = new Date();
