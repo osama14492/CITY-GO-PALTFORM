@@ -11,12 +11,15 @@ export interface RefreshSessionState {
 
 export type RefreshSessionDecision =
   | { allowed: true }
-  | { allowed: false; reason: "REPLAY_DETECTED" | "REVOKED" | "EXPIRED" };
+  | { allowed: false; reason: "REPLAY_DETECTED" | "REVOKED" | "EXPIRED" | "INVALID_STATE" };
 
 export function evaluateRefreshSession(
   session: RefreshSessionState,
   now: Date = new Date(),
 ): RefreshSessionDecision {
+  if (!Number.isFinite(session.expiresAt.getTime()) || !Number.isFinite(now.getTime())) {
+    return { allowed: false, reason: "INVALID_STATE" };
+  }
   // Reuse of a consumed token is a replay signal, even if it has since expired.
   if (session.consumedAt !== null) return { allowed: false, reason: "REPLAY_DETECTED" };
   if (session.revokedAt !== null) return { allowed: false, reason: "REVOKED" };
