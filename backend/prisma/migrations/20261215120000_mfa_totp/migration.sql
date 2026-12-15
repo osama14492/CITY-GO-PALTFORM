@@ -3,6 +3,7 @@ CREATE TABLE "MfaCredential" (
   "userId" UUID NOT NULL,
   "secretCiphertext" TEXT NOT NULL,
   "enabledAt" TIMESTAMP(3),
+  "lastUsedStep" INTEGER,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "MfaCredential_pkey" PRIMARY KEY ("id")
