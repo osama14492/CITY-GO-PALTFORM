@@ -160,6 +160,11 @@ export function calculateOrderTotalMinor(input: {
 }
 
 
+/** Drivers must explicitly accept dispatch before collecting the order. */
+export function canDriverPickUpTask(taskStatus: string | null | undefined): boolean {
+  return taskStatus === "ACCEPTED";
+}
+
 export type OrderTransitionRequestValidation =
   | { valid: true }
   | { valid: false; reason: "TRANSITION_NOT_ALLOWED" | "REASON_REQUIRED" | "REASON_TOO_LONG" };
