@@ -81,7 +81,7 @@ const rolePermissions: Record<AppRole, readonly Permission[]> = {
   DRIVER: ["catalog:read", "profile:write:self", "order:read:assigned", "order:manage:assigned"],
   SUPPORT: ["catalog:read", "profile:write:self", "audit:read", "order:read:support-limited"],
   OPERATIONS_ADMIN: [
-    "catalog:read", "order:read:merchant", "order:manage:merchant",
+    "catalog:read", "profile:write:self", "order:read:merchant", "order:manage:merchant",
     "order:read:assigned", "order:manage:assigned", "order:read:operations", "merchant:catalog:manage", "merchant:approve",
     "merchant:suspend", "user:suspend", "audit:read",
   ],
