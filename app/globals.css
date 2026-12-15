@@ -28,3 +28,5 @@
 @media(max-width:760px){.live-admin-metrics{grid-template-columns:repeat(2,1fr)}.live-admin-metrics article{padding:12px}.live-admin-metrics b{font-size:22px}}
 
 .live-register-link{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;font-size:11px;font-weight:800}.live-register-link a,.live-account-link{color:#078e80;text-decoration:underline}.live-account-link{font-size:11px}
+
+.live-dispatch-count{display:inline-flex;align-items:center;border-radius:999px;background:#e7f6f2;color:#087d70;padding:7px 11px;font-size:11px;font-weight:900}.live-dispatch-card{border-color:#cfe8df}.live-dispatch-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:13px}.live-dispatch-controls strong{margin-inline-end:auto}.live-dispatch-controls select{min-width:180px;border:1px solid #dce7e2;border-radius:9px;padding:10px;background:#fff;color:#102e36}.live-dispatch-controls button{border:0;border-radius:9px;padding:10px 14px;background:#19bdaa;color:#102e36;font-weight:900}.live-dispatch-controls button:disabled{opacity:.45}.live-dispatch-hint{display:block;margin-top:10px;color:#8a6a32;font-size:11px}
