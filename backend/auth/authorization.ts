@@ -35,6 +35,9 @@ export type Permission =
   | "address:write:self"
   | "order:create:self"
   | "order:read:self"
+  | "order:read:operations"
+  | "order:read:support-limited"
+  | "order:read:finance-limited"
   | "order:read:merchant"
   | "order:manage:merchant"
   | "order:read:assigned"
@@ -52,13 +55,13 @@ const rolePermissions: Record<AppRole, readonly Permission[]> = {
   MERCHANT_OWNER: ["catalog:read", "order:read:merchant", "order:manage:merchant", "merchant:catalog:manage"],
   MERCHANT_STAFF: ["catalog:read", "order:read:merchant", "order:manage:merchant", "merchant:catalog:manage"],
   DRIVER: ["catalog:read", "order:read:assigned", "order:manage:assigned"],
-  SUPPORT: ["catalog:read", "audit:read"],
+  SUPPORT: ["catalog:read", "audit:read", "order:read:support-limited"],
   OPERATIONS_ADMIN: [
     "catalog:read", "order:read:merchant", "order:manage:merchant",
-    "order:read:assigned", "order:manage:assigned", "merchant:approve",
+    "order:read:assigned", "order:manage:assigned", "order:read:operations", "merchant:catalog:manage", "merchant:approve",
     "merchant:suspend", "user:suspend", "audit:read",
   ],
-  FINANCE_ADMIN: ["catalog:read", "finance:read", "finance:write", "audit:read"],
+  FINANCE_ADMIN: ["catalog:read", "finance:read", "finance:write", "audit:read", "order:read:finance-limited"],
 };
 
 export function hasPermission(actor: AuthenticatedActor, permission: Permission): boolean {
@@ -77,9 +80,9 @@ export function hasPermission(actor: AuthenticatedActor, permission: Permission)
 
 export function canAccessMerchant(actor: AuthenticatedActor, merchantId: string): boolean {
   if (!merchantId) return false;
-  if (actor.roles.includes("OPERATIONS_ADMIN")) return actor.mfaVerified;
+  if (actor.roles.includes("OPERATIONS_ADMIN")) return actor.mfaVerified && hasPermission(actor, "merchant:catalog:manage");
   return (actor.roles.includes("MERCHANT_OWNER") || actor.roles.includes("MERCHANT_STAFF")) &&
-    actor.merchantIds.includes(merchantId);
+    hasPermission(actor, "merchant:catalog:manage") && actor.merchantIds.includes(merchantId);
 }
 
 export interface OrderAccessTarget {
@@ -97,20 +100,20 @@ export function resolveOrderReadScope(
   order: OrderAccessTarget,
 ): OrderReadScope {
   if (actor.roles.includes("OPERATIONS_ADMIN")) {
-    return actor.mfaVerified
+    return hasPermission(actor, "order:read:operations")
       ? { allowed: true, view: "operations" }
       : { allowed: false, reason: "MFA_REQUIRED" };
   }
 
   // Users may legitimately hold more than one role; test every applicable
   // tenant/assignment scope before denying access.
-  if (actor.roles.includes("CUSTOMER") && actor.userId === order.customerId) {
+  if (actor.roles.includes("CUSTOMER") && actor.userId === order.customerId && hasPermission(actor, "order:read:self")) {
     return { allowed: true, view: "customer" };
   }
 
   if (
     (actor.roles.includes("MERCHANT_OWNER") || actor.roles.includes("MERCHANT_STAFF")) &&
-    actor.merchantIds.includes(order.merchantId)
+    actor.merchantIds.includes(order.merchantId) && hasPermission(actor, "order:read:merchant")
   ) {
     return { allowed: true, view: "merchant" };
   }
@@ -118,14 +121,16 @@ export function resolveOrderReadScope(
   if (
     actor.roles.includes("DRIVER") &&
     actor.driverProfileId &&
-    actor.driverProfileId === order.assignedDriverProfileId
+    actor.driverProfileId === order.assignedDriverProfileId && hasPermission(actor, "order:read:assigned")
   ) {
     return { allowed: true, view: "driver" };
   }
 
-  if (actor.roles.includes("SUPPORT")) return { allowed: true, view: "support_limited" };
+  if (actor.roles.includes("SUPPORT") && hasPermission(actor, "order:read:support-limited")) {
+    return { allowed: true, view: "support_limited" };
+  }
   if (actor.roles.includes("FINANCE_ADMIN")) {
-    return actor.mfaVerified
+    return hasPermission(actor, "order:read:finance-limited")
       ? { allowed: true, view: "finance_limited" }
       : { allowed: false, reason: "MFA_REQUIRED" };
   }
