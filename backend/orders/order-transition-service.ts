@@ -34,11 +34,14 @@ export async function transitionOrder(
     return await db.$transaction(async (tx: Prisma.TransactionClient) => {
       const current = await tx.order.findUnique({
         where: { id: command.orderId },
-        include: { deliveryTask: { select: { driverId: true } } },
+        include: { deliveryTask: { select: { id: true, driverId: true, status: true } } },
       });
       if (!current) return { ok: false, code: "NOT_FOUND" } as const;
 
       const assignedDriverProfileId = current.deliveryTask?.driverId ?? null;
+      if (command.to === "ASSIGNED" && !assignedDriverProfileId) {
+        return { ok: false, code: "INVALID_TRANSITION" } as const;
+      }
       const authorization = authorizeOrderTransitionActor({
         actor,
         order: {
@@ -76,6 +79,26 @@ export async function transitionOrder(
         data: { status: command.to },
       });
       if (changed.count !== 1) return { ok: false, code: "CONCURRENT_CHANGE" } as const;
+
+      if (current.deliveryTask && (command.to === "PICKED_UP" || command.to === "DELIVERED" || command.to === "CANCELLED")) {
+        const taskStatus = command.to === "PICKED_UP" ? "PICKED_UP"
+          : command.to === "DELIVERED" ? "DELIVERED" : "CANCELLED";
+        const taskUpdate = await tx.deliveryTask.updateMany({
+          where: { id: current.deliveryTask.id, status: current.deliveryTask.status },
+          data: {
+            status: taskStatus,
+            ...(command.to === "PICKED_UP" ? { pickedAt: new Date() } : {}),
+            ...(command.to === "DELIVERED" ? { deliveredAt: new Date() } : {}),
+          },
+        });
+        if (taskUpdate.count !== 1) return { ok: false, code: "CONCURRENT_CHANGE" } as const;
+        if ((command.to === "DELIVERED" || command.to === "CANCELLED") && current.deliveryTask.driverId) {
+          await tx.driverProfile.updateMany({
+            where: { id: current.deliveryTask.driverId, status: "BUSY" },
+            data: { status: "AVAILABLE" },
+          });
+        }
+      }
 
       const changedAt = new Date();
       await tx.orderStatusHistory.create({
