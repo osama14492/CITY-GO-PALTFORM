@@ -29,3 +29,16 @@ Authorization is deny-by-default. A role is not sufficient by itself: tenant own
 ## Support case boundary
 
 The authorization helper now requires an explicit `supportCaseOrderIds` scope for support order reads. The request actor does not populate this scope yet because the support-case assignment persistence and workflow are not implemented. This intentionally means support users cannot read arbitrary orders until case assignment, expiry/revocation, and audit controls are delivered.
+
+
+## Merchant membership permission policy
+
+Merchant permissions are resolved from the active database membership, not request input.
+Supported membership roles:
+- `OWNER`: catalog, orders and team management.
+- `MANAGER`: catalog and order management.
+- `CATALOG_EDITOR`: catalog read/manage only.
+- `ORDER_MANAGER`: order read/manage only.
+- `VIEWER`: catalog and order read only.
+
+Unknown or legacy membership role values receive no granular permissions until explicitly migrated. Tenant membership is still required for every permission.
