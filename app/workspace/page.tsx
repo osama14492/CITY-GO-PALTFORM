@@ -220,7 +220,7 @@ export default function WorkspacePage() {
           <label>كلمة المرور<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required maxLength={256} /></label>
           {error && <div className="live-error" role="alert">{error}</div>}
           <button className="live-primary" disabled={busy}>{busy ? "جارٍ تسجيل الدخول..." : "دخول آمن ←"}</button>
-          <small>لا يوجد تسجيل عام مفعّل بعد. إنشاء الحسابات يتم عبر إجراء إداري معتمد.</small>
+          <div className="live-register-link"><a href="/register">إنشاء حساب عميل جديد</a><a href="/forgot-password">نسيت كلمة المرور؟</a></div>
         </form>
       </section>
     </main>
@@ -228,7 +228,7 @@ export default function WorkspacePage() {
 
   return (
     <main className="live-workspace" dir="rtl">
-      <header className="live-header"><a href="/"><Image src="/city-go-logo.png" alt="CITY GO" width={58} height={58} unoptimized /><span><b>CITY GO</b><small>YOUR CITY. ONE APP.</small></span></a><div className="live-user"><span>{user.displayName}</span><button onClick={logout} disabled={busy}>تسجيل الخروج</button></div></header>
+      <header className="live-header"><a href="/"><Image src="/city-go-logo.png" alt="CITY GO" width={58} height={58} unoptimized /><span><b>CITY GO</b><small>YOUR CITY. ONE APP.</small></span></a><div className="live-user"><a className="live-account-link" href="/account">حسابي وعناويني</a><span>{user.displayName}</span><button onClick={logout} disabled={busy}>تسجيل الخروج</button></div></header>
       <section className="live-welcome"><div><span className="live-eyebrow">CITY GO · مساحة التشغيل</span><h1>أهلاً، {user.displayName}</h1><p>بيانات الحساب والطلبات تُحمّل مباشرة من قاعدة البيانات.</p></div><div className="live-connection"><i className="health-dot ready" /> قاعدة البيانات متصلة</div></section>
       {availableViews.length > 1 && <nav className="live-tabs">{availableViews.map((item) => <button key={item.id} className={view === item.id ? "selected" : ""} onClick={() => setView(item.id)}>{item.label}</button>)}</nav>}
       {error && <div className="live-error live-page-error" role="alert">{error}</div>}
