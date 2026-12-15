@@ -104,6 +104,7 @@ model User {
   passwordResetChallenges PasswordResetChallenge[]
   supportCasesCreated SupportCase[] @relation("SupportCaseCreator")
   assignedSupportCases SupportCase[] @relation("SupportCaseAssignee")
+  mfaCredential MfaCredential?
   refreshTokens RefreshToken[]
   idempotencyRecords IdempotencyRecord[]
 }
@@ -426,4 +427,28 @@ model SupportCase {
 
   @@index([assignedToId, status, updatedAt])
   @@index([orderId, status])
+}
+
+
+/// TOTP secret is AES-256-GCM encrypted; recovery codes are stored as hashes only.
+model MfaCredential {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @db.Uuid
+  secretCiphertext  String
+  enabledAt         DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recoveryCodes     MfaRecoveryCode[]
+}
+
+model MfaRecoveryCode {
+  id           String        @id @default(uuid()) @db.Uuid
+  credentialId String        @db.Uuid
+  codeHash     String        @unique @db.VarChar(64)
+  consumedAt   DateTime?
+  createdAt    DateTime      @default(now())
+  credential   MfaCredential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+
+  @@index([credentialId, consumedAt])
 }
