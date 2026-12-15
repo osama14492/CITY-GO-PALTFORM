@@ -11,3 +11,11 @@ All routes require a valid server-issued access session. Identity, roles, mercha
 - GET /api/v1/driver/tasks?status=ASSIGNED|ACCEPTED|PICKED_UP — only tasks assigned to the authenticated driver's database profile. Defaults to all active task states and is capped at 50 records. Delivery contact/address details are returned only for the assigned driver's tasks.
 
 These are read APIs. Driver availability changes, task acceptance, pickup and delivery remain disabled until the corresponding transactional state-change services and audit/dispatch policies are connected. No endpoint permits clients to submit user IDs, driver IDs, merchant IDs as identity claims, or order totals.
+
+## Customer order creation
+
+- POST /api/v1/orders — authenticated customer session, trusted Origin, CSRF token, persistent IP/user rate limits and required `Idempotency-Key`.
+- The server loads merchant/products/prices and customer-owned address from PostgreSQL. The client cannot submit authoritative prices, fees, discounts or customer identity.
+- Pickup orders can be created when the merchant and products are active.
+- Delivery uses active service-area GeoJSON and requires exactly one matching area. The server fee is read from `CITYGO_DELIVERY_FEE_MINOR` (integer minor units); if unset/invalid, delivery fails closed. Configure this variable only after approving the launch delivery-fee policy.
+- Order, item snapshots, initial status history, audit event and idempotency replay response are committed in one Serializable transaction.
