@@ -28,5 +28,8 @@
   },
   "prisma": {
     "seed": "node backend/prisma/seed.cjs"
+  },
+  "overrides": {
+    "postcss": "8.5.23"
   }
 }
