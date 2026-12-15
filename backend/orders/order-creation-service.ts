@@ -48,7 +48,8 @@ export async function createOrder(
   resolveDelivery?: DeliveryResolver,
 ): Promise<CreateOrderResult> {
   if (!hasPermission(actor, "order:create:self") || !actor.roles.includes("CUSTOMER")) return failed("NOT_AUTHORIZED", 403);
-  if (!validateIdempotencyKey(idempotencyKey)) return failed("INVALID_IDEMPOTENCY_KEY", 400);
+  if (typeof idempotencyKey !== "string" || !validateIdempotencyKey(idempotencyKey)) return failed("INVALID_IDEMPOTENCY_KEY", 400);
+  const key = idempotencyKey;
   const validation = validateCreateOrderInput(input);
   if (!validation.valid) return failed(validation.code, 422);
   if (input.customerNote && input.customerNote.trim().length > 1000) return failed("CUSTOMER_NOTE_TOO_LONG", 422);
@@ -63,7 +64,7 @@ export async function createOrder(
       if (!user) return failed("CUSTOMER_NOT_ACTIVE", 403);
 
       const prior = await tx.idempotencyRecord.findUnique({
-        where: { actorId_key: { actorId: actor.userId, key: idempotencyKey } },
+        where: { actorId_key: { actorId: actor.userId, key } },
       });
       const decision = evaluateIdempotencyRecord(prior ? {
         requestHash: prior.requestHash, state: prior.state, expiresAt: prior.expiresAt,
@@ -76,26 +77,13 @@ export async function createOrder(
       }
       if (decision.kind !== "EXECUTE") return failed("IDEMPOTENCY_RECORD_INVALID", 409);
 
-      const expiresAt = new Date(now.getTime() + IDEMPOTENCY_TTL_MS);
-      if (prior) {
-        await tx.idempotencyRecord.update({ where: { id: prior.id }, data: {
-          requestHash, state: "PROCESSING", resourceType: "ORDER", resourceId: null,
-          responseStatus: null, responseBody: Prisma.DbNull, expiresAt,
-        } });
-      } else {
-        await tx.idempotencyRecord.create({ data: {
-          actorId: actor.userId, key: idempotencyKey, requestHash,
-          state: "PROCESSING", resourceType: "ORDER", expiresAt,
-        } });
-      }
-
       const merchant = await tx.merchant.findFirst({ where: { id: input.merchantId, status: "ACTIVE" }, select: { id: true } });
       if (!merchant) return failed("MERCHANT_UNAVAILABLE", 404);
 
       let address: { id: string; area: string; city: string; latitude: Prisma.Decimal | null; longitude: Prisma.Decimal | null } | null = null;
       if (input.fulfillmentType === "DELIVERY") {
         address = await tx.address.findFirst({
-          where: { id: input.addressId, userId: actor.userId },
+          where: { id: input.addressId!, userId: actor.userId },
           select: { id: true, area: true, city: true, latitude: true, longitude: true },
         });
         if (!address) return failed("ADDRESS_NOT_FOUND", 404);
@@ -136,6 +124,20 @@ export async function createOrder(
       });
       if (!priced.valid) return failed(priced.code, 422);
 
+      // Reserve only after policy checks; validation failures must not strand PROCESSING keys.
+      const expiresAt = new Date(now.getTime() + IDEMPOTENCY_TTL_MS);
+      if (prior) {
+        await tx.idempotencyRecord.update({ where: { id: prior.id }, data: {
+          requestHash, state: "PROCESSING", resourceType: "ORDER", resourceId: null,
+          responseStatus: null, responseBody: Prisma.DbNull, expiresAt,
+        } });
+      } else {
+        await tx.idempotencyRecord.create({ data: {
+          actorId: actor.userId, key, requestHash,
+          state: "PROCESSING", resourceType: "ORDER", expiresAt,
+        } });
+      }
+
       const orderId = randomUUID();
       const publicCode = `CG-${randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase()}`;
       const body = {
@@ -169,7 +171,7 @@ export async function createOrder(
         },
       });
       await tx.idempotencyRecord.update({
-        where: { actorId_key: { actorId: actor.userId, key: idempotencyKey } },
+        where: { actorId_key: { actorId: actor.userId, key } },
         data: { state: "COMPLETED", resourceId: order.id, responseStatus: 201, responseBody: body },
       });
       return { ok: true, replayed: false, statusCode: 201, body };
@@ -177,7 +179,7 @@ export async function createOrder(
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2002" || error.code === "P2034")) {
       const concurrent = await db.idempotencyRecord.findUnique({
-        where: { actorId_key: { actorId: actor.userId, key: idempotencyKey } },
+        where: { actorId_key: { actorId: actor.userId, key } },
       });
       if (concurrent) {
         const decision = evaluateIdempotencyRecord({
