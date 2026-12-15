@@ -28,6 +28,8 @@ export async function declineDriverTask(
     return { ok: false, code: "NOT_AUTHORIZED" };
   }
 
+  const driverProfileId = driverProfileId;
+
   try {
     return await db.$transaction(async (tx: Prisma.TransactionClient) => {
       const task = await tx.deliveryTask.findUnique({
@@ -48,7 +50,7 @@ export async function declineDriverTask(
       const decision = evaluateDriverTaskDecline({
         taskStatus: task.status,
         assignedDriverId: task.driverId,
-        actorDriverId: actor.driverProfileId,
+        actorDriverId: driverProfileId,
         driverStatus: task.driver.status,
         orderStatus: task.order.status,
         fulfillmentType: task.order.fulfillmentType,
@@ -63,13 +65,13 @@ export async function declineDriverTask(
       if (orderClaim.count !== 1) throw new ConcurrentDeclineError();
 
       const taskClaim = await tx.deliveryTask.updateMany({
-        where: { id: task.id, status: "ASSIGNED", driverId: actor.driverProfileId },
+        where: { id: task.id, status: "ASSIGNED", driverId: driverProfileId },
         data: { status: "OFFERED", driverId: null, assignedAt: null, acceptedAt: null },
       });
       if (taskClaim.count !== 1) throw new ConcurrentDeclineError();
 
       const driverClaim = await tx.driverProfile.updateMany({
-        where: { id: actor.driverProfileId, userId: actor.userId, status: "BUSY" },
+        where: { id: driverProfileId, userId: actor.userId, status: "BUSY" },
         data: { status: "AVAILABLE" },
       });
       if (driverClaim.count !== 1) throw new ConcurrentDeclineError();
@@ -90,7 +92,7 @@ export async function declineDriverTask(
           action: "DELIVERY_TASK_DECLINED",
           entityType: "DELIVERY_TASK",
           entityId: task.id,
-          metadata: { orderId: task.order.id, driverProfileId: actor.driverProfileId },
+          metadata: { orderId: task.order.id, driverProfileId: driverProfileId },
           createdAt: declinedAt,
         },
       });
