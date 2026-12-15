@@ -63,7 +63,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ c
         }
         const updated = await tx.supportCase.update({
           where: { id: caseId }, data: { assignedToId: assigneeId || null },
-          select: { id: true, status: true, assignedToId: true, updatedAt: true },
+          select: { id: true, status: true, assignedToId: true, updatedAt: true, resolvedAt: true },
         });
         await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_ASSIGNED", entityType: "SupportCase", entityId: caseId, metadata: { assigneeId: assigneeId || null } } });
         return { updated };
