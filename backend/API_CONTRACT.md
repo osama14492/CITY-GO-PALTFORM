@@ -27,7 +27,7 @@ Money is integer minor units plus ISO-4217 currency; clients never calculate aut
 - POST /driver/tasks/:taskId/picked-up
 - POST /driver/tasks/:taskId/delivered
 
-Every state change must use a server-side transition rule, transaction, audit event and append-only status-history record. Clients cannot PATCH order status directly.
+Every state change must use the transactional transition service. It loads the current order and assigned driver, verifies the actor scope and permission, validates the state transition, then performs a compare-and-set update inside a Serializable transaction. The status-history record and audit event are committed in the same transaction. A stale concurrent transition returns a conflict; clients cannot PATCH order status directly.
 
 ## Merchant workspace
 - GET /merchant/me
@@ -65,3 +65,7 @@ These require provider, legal, privacy, security and operating approvals before 
 - The idempotency reservation, order and item creation, initial status-history entry, audit event, and cached response must commit or roll back together.
 - A database unique constraint is the concurrency boundary. Application-level check-then-insert without handling unique conflicts is insufficient.
 - Ledger entries are append-only. Corrections use compensating entries; never edit or delete a posted entry. The database role used by the application should not have UPDATE/DELETE privileges on ledger and audit tables.
+
+
+## Transactional order transition service
+The server-side `transitionOrder` service is the only approved path for order-state changes. It derives the transition actor from verified session context plus database-loaded order ownership/assignment, requires MFA for operations overrides, and checks the specific permission. A compare-and-set update guards against concurrent state changes. History and audit writes share the same Serializable transaction, so a failed write rolls back the status change. No public route is enabled by this module yet.

@@ -182,3 +182,50 @@ export function validateOrderTransitionRequest(input: {
 
   return { valid: true };
 }
+
+
+export type OrderTransitionAuthorizationInput = {
+  actor: {
+    userId: string;
+    roles: readonly string[];
+    merchantIds: readonly string[];
+    driverProfileId?: string;
+    mfaVerified: boolean;
+  };
+  order: {
+    customerId: string;
+    merchantId: string;
+    assignedDriverProfileId?: string | null;
+  };
+  from: string;
+  to: string;
+};
+
+export type AuthorizedTransitionActor =
+  | { allowed: true; transitionActor: OrderTransitionActor }
+  | { allowed: false; reason: "NOT_AUTHORIZED" | "MFA_REQUIRED" };
+
+export function authorizeOrderTransitionActor(
+  input: OrderTransitionAuthorizationInput,
+): AuthorizedTransitionActor {
+  const { actor, order: target } = input;
+  if (actor.roles.includes("OPERATIONS_ADMIN")) {
+    if (!actor.mfaVerified) return { allowed: false, reason: "MFA_REQUIRED" };
+    return { allowed: true, transitionActor: "OPERATIONS" };
+  }
+  if (
+    actor.roles.includes("CUSTOMER") &&
+    actor.userId === target.customerId &&
+    input.to === "CANCELLED"
+  ) return { allowed: true, transitionActor: "CUSTOMER" };
+  if (
+    (actor.roles.includes("MERCHANT_OWNER") || actor.roles.includes("MERCHANT_STAFF")) &&
+    actor.merchantIds.includes(target.merchantId)
+  ) return { allowed: true, transitionActor: "MERCHANT" };
+  if (
+    actor.roles.includes("DRIVER") &&
+    !!actor.driverProfileId &&
+    actor.driverProfileId === target.assignedDriverProfileId
+  ) return { allowed: true, transitionActor: "DRIVER" };
+  return { allowed: false, reason: "NOT_AUTHORIZED" };
+}

@@ -275,3 +275,29 @@ test("order pricing rejects duplicate lines, invalid discounts and invalid quant
     valid: false, code: "DISCOUNT_EXCEEDS_TOTAL",
   });
 });
+
+
+test("order transition authorization enforces customer, merchant, driver and MFA scopes", () => {
+  const target = { customerId: "customer-1", merchantId: "merchant-1", assignedDriverProfileId: "driver-1" };
+  const base = { userId: "user-x", roles: [], merchantIds: [], mfaVerified: false };
+  assert.deepEqual(order.authorizeOrderTransitionActor({
+    actor: { ...base, userId: "customer-1", roles: ["CUSTOMER"] },
+    order: target, from: "PENDING_MERCHANT", to: "CANCELLED",
+  }), { allowed: true, transitionActor: "CUSTOMER" });
+  assert.deepEqual(order.authorizeOrderTransitionActor({
+    actor: { ...base, roles: ["MERCHANT_STAFF"], merchantIds: ["merchant-1"] },
+    order: target, from: "PENDING_MERCHANT", to: "ACCEPTED",
+  }), { allowed: true, transitionActor: "MERCHANT" });
+  assert.deepEqual(order.authorizeOrderTransitionActor({
+    actor: { ...base, roles: ["DRIVER"], driverProfileId: "driver-1" },
+    order: target, from: "ASSIGNED", to: "PICKED_UP",
+  }), { allowed: true, transitionActor: "DRIVER" });
+  assert.deepEqual(order.authorizeOrderTransitionActor({
+    actor: { ...base, roles: ["OPERATIONS_ADMIN"] },
+    order: target, from: "PICKED_UP", to: "DELIVERED",
+  }), { allowed: false, reason: "MFA_REQUIRED" });
+  assert.deepEqual(order.authorizeOrderTransitionActor({
+    actor: { ...base, roles: ["DRIVER"], driverProfileId: "driver-2" },
+    order: target, from: "ASSIGNED", to: "PICKED_UP",
+  }), { allowed: false, reason: "NOT_AUTHORIZED" });
+});

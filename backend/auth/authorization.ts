@@ -34,6 +34,7 @@ export type Permission =
   | "profile:write:self"
   | "address:write:self"
   | "order:create:self"
+  | "order:cancel:self"
   | "order:read:self"
   | "order:read:operations"
   | "order:read:support-limited"
@@ -51,7 +52,7 @@ export type Permission =
   | "user:suspend";
 
 const rolePermissions: Record<AppRole, readonly Permission[]> = {
-  CUSTOMER: ["catalog:read", "profile:write:self", "address:write:self", "order:create:self", "order:read:self"],
+  CUSTOMER: ["catalog:read", "profile:write:self", "address:write:self", "order:create:self", "order:read:self", "order:cancel:self"],
   MERCHANT_OWNER: ["catalog:read", "order:read:merchant", "order:manage:merchant", "merchant:catalog:manage"],
   MERCHANT_STAFF: ["catalog:read", "order:read:merchant", "order:manage:merchant", "merchant:catalog:manage"],
   DRIVER: ["catalog:read", "order:read:assigned", "order:manage:assigned"],
