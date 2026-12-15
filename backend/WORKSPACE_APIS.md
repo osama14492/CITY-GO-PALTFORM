@@ -10,7 +10,7 @@ All routes require a valid server-issued access session. Identity, roles, mercha
 - GET /api/v1/driver/me — the signed-in driver's profile and availability status.
 - GET /api/v1/driver/tasks?status=ASSIGNED|ACCEPTED|PICKED_UP — only tasks assigned to the authenticated driver's database profile. Defaults to all active task states and is capped at 50 records. Delivery contact/address details are returned only for the assigned driver's tasks.
 
-These are read APIs. Driver availability changes, task acceptance, pickup and delivery remain disabled until the corresponding transactional state-change services and audit/dispatch policies are connected. No endpoint permits clients to submit user IDs, driver IDs, merchant IDs as identity claims, or order totals.
+Driver task reads are scoped to the authenticated driver. Order status changes use PATCH /api/v1/orders/:orderId/status and the serializable transition service; pickup/delivery updates synchronize the delivery task and release driver availability on completion/cancellation. Operations dispatch uses POST /api/v1/admin/orders/:orderId/assign-driver and requires an MFA-verified operations administrator. Assignment atomically claims an AVAILABLE driver, links the task, advances the order, and writes history/audit records. No endpoint permits clients to submit user IDs or merchant IDs as identity claims, or order totals.
 
 ## Customer order creation
 
@@ -23,3 +23,8 @@ These are read APIs. Driver availability changes, task acceptance, pickup and de
 ## Customer order history
 
 - GET /api/v1/me/orders?page=1&pageSize=20&status=:status — returns only orders whose customerId matches the authenticated actor. Includes item price snapshots, status history, merchant and the customer's own delivery address. BigInt monetary values are decimal strings; page size is capped at 50.
+
+## Order operations
+
+- PATCH /api/v1/orders/:orderId/status — authenticated, CSRF/origin protected, rate-limited state transition. Customer, merchant, assigned driver and operations transitions are checked against domain rules and database ownership. Cancellation/rejection requires a reason. Status history and audit records commit atomically; delivery-task status follows pickup/delivery/cancellation.
+- POST /api/v1/admin/orders/:orderId/assign-driver — MFA-verified operations only. Claims an AVAILABLE active driver and an OFFERED delivery task in one Serializable transaction, changes the order to ASSIGNED, and records audit/history. A delivery task is created atomically with every delivery order.
