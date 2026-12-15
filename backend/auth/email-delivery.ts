@@ -97,7 +97,7 @@ export async function sendSecurityEmail(input: {
 export async function sendBootstrapTestEmail(to: string): Promise<void> {
   const config = readMailConfig();
   if (!config) throw new Error("EMAIL_DELIVERY_NOT_CONFIGURED");
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to)) throw new Error("EMAIL_DESTINATION_INVALID");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new Error("EMAIL_DESTINATION_INVALID");
   await getTransport(config).sendMail({
     from: config.from,
     to,
