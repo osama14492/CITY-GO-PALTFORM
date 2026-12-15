@@ -1,4 +1,4 @@
-# CITY GO — Initial architecture
+# CITY GO — Platform architecture
 
 ## Product surfaces
 1. Customer app: browse services, discover merchants, cart, checkout, order status, profile and support.
@@ -6,16 +6,18 @@
 3. Driver workspace: availability, assigned jobs, navigation handoff, proof of delivery and earnings.
 4. Admin dashboard: onboarding, service areas, moderation, order operations, disputes, finance reports and audit trail.
 
-## Proposed platform stack
-- Mobile: Flutter (Android first; iOS after MVP validation).
-- Web/admin: Next.js + TypeScript.
-- API: NestJS modular monolith initially.
-- Data: PostgreSQL + PostGIS.
-- Cache/queues: Redis, introduced when operationally needed.
-- Notifications: FCM initially; APNs for iOS.
-- Object storage: private bucket with signed upload/download URLs.
+## Current implementation
+- Web and server API: Next.js App Router + TypeScript. API endpoints are implemented as route handlers under `app/api/v1`.
+- Data access: Prisma ORM with PostgreSQL schema and ordered SQL migrations.
+- Authentication: server-issued access/refresh sessions, secure cookies, CSRF/origin checks, persistent PostgreSQL rate limits and TOTP MFA foundation.
+- Hosting: current web preview on Railway development environment.
+- Database: not yet provisioned or connected; Neon Free is the proposed no-cost starting point, subject to its plan limits.
+- Mobile: Flutter is the planned customer/merchant/driver app direction; native mobile apps are not yet delivered.
+- Redis, notification providers, payment providers and object storage are not yet connected.
 
-## Backend modules
+Do not describe the proposed NestJS modular monolith as implemented. The current API foundation is inside Next.js route handlers. A separate API service can be considered later only if operational scale justifies it.
+
+## Product modules
 - identity and access control
 - customer and address book
 - merchant onboarding and catalog

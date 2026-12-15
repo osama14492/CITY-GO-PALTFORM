@@ -11,16 +11,15 @@ CITY GO is a city-services platform starting in Hurghada, Red Sea, Egypt.
 - CITY PLUS — memberships, rewards and offers
 
 ## Repository structure
-- `apps/customer-web` — customer-facing web experience (initial MVP)
-- `apps/merchant` — merchant workspace (planned)
-- `apps/driver` — courier/driver workspace (planned)
-- `apps/admin` — central operations dashboard (planned)
-- `backend/api` — API service (planned)
-- `packages` — shared contracts, UI and translations
-- `docs` — product, architecture and delivery documentation
+- `app/` — Next.js App Router pages and API route handlers
+- `backend/` — Prisma schema, migrations, auth, order and domain services
+- `lib/` — shared server-side utilities, including Prisma client
+- `docs/` — product, architecture, security and delivery documentation
 
 ## Current implementation
-The root Next.js application is the first responsive customer-web prototype. Product listings, navigation and language switching are demo UI only. No real orders, payments, maps, accounts or customer data are connected.
+The root Next.js application includes a responsive customer-web prototype and a demo workspace for customer, merchant, driver and admin roles. The backend includes a PostgreSQL/Prisma schema, ordered migrations, authentication/session foundations, merchant catalog APIs and order/driver workflow APIs.
+
+The workspace screens still use demo data and are not yet connected to these APIs. No production database, real customer records, payment provider, SMS/email delivery provider, push notifications or live dispatch operations are connected.
 
 ## Run locally
 Requirements: Node.js 20.9+.
@@ -33,7 +32,9 @@ npm run dev
 Open http://localhost:3000.
 
 ## Environment
-Copy `.env.example` to `.env.local` only when integrating approved services. Never commit secrets.
+Copy `.env.example` to `.env.local` only for local development. Real secrets belong in the deployment secret manager and must never be committed.
+
+See [free-first PostgreSQL rollout](docs/free-database-rollout.md) for the development database setup and safeguards.
 
 ## Safety and launch gates
 - Do not enable live payments until a payment provider account, merchant agreement, webhook verification and reconciliation are implemented.
@@ -44,4 +45,4 @@ Copy `.env.example` to `.env.local` only when integrating approved services. Nev
 - Backups must have tested restore procedures.
 
 ## Deployment
-A Railway project named CITY GO already exists in the connected workspace. This repository has not been linked to a Railway service and no service/database has been provisioned. Link the repository only after reviewing the deployment plan and expected costs.
+The existing Railway project `CITY GO` contains the development service `city-go-web`. Its preview is a prototype and the API foundation fails closed when required database/secrets are absent. No Railway PostgreSQL resource has been provisioned. The free-first database candidate is Neon; do not create paid infrastructure without an explicit cost review.

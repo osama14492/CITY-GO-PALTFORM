@@ -14,7 +14,7 @@
     "test:integration": "node --test backend/tests/*.integration.cjs"
   },
   "dependencies": {
-    "next": "15.5.9",
+    "next": "15.5.29",
     "react": "19.1.1",
     "react-dom": "19.1.1",
     "@prisma/client": "6.19.1"
@@ -28,5 +28,8 @@
   },
   "prisma": {
     "seed": "node backend/prisma/seed.cjs"
+  },
+  "overrides": {
+    "postcss": "8.5.23"
   }
 }

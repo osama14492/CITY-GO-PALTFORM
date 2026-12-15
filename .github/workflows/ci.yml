@@ -23,6 +23,7 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://citygo:citygo_test_password@localhost:5432/citygo_test?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://citygo:citygo_test_password@localhost:5432/citygo_test?schema=public
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,6 +31,11 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Dependency vulnerability report
+        continue-on-error: true
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const a=require("./npm-audit.json"); const v=a.vulnerabilities||{}; console.log(JSON.stringify({metadata:a.metadata?.vulnerabilities,packages:Object.entries(v).map(([name,x])=>({name,severity:x.severity,isDirect:x.isDirect,range:x.range,fixAvailable:x.fixAvailable,via:x.via.map(y=>typeof y==="string"?y:{name:y.name,title:y.title,url:y.url,range:y.range})}))},null,2))'
       - name: Generate Prisma client
         run: npx prisma generate --schema backend/prisma/schema.prisma
       - name: Type check
@@ -40,6 +46,7 @@ jobs:
         run: npx --yes prisma@6.19.1 validate --schema backend/prisma/schema.prisma
         env:
           DATABASE_URL: postgresql://citygo:validation-only@localhost:5432/citygo
+          DATABASE_URL_UNPOOLED: postgresql://citygo:validation-only@localhost:5432/citygo
       - name: Apply complete migration history to disposable PostgreSQL
         run: npx prisma migrate deploy --schema backend/prisma/schema.prisma
       - name: Seed baseline roles
