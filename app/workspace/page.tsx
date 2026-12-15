@@ -1,97 +1,256 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 
-type Role = "customer" | "merchant" | "courier" | "admin";
-const roles: { id: Role; ar: string; en: string; icon: string }[] = [
-  { id: "customer", ar: "العميل", en: "Customer", icon: "🛍️" },
-  { id: "merchant", ar: "التاجر", en: "Merchant", icon: "🏪" },
-  { id: "courier", ar: "المندوب", en: "Courier", icon: "🛵" },
-  { id: "admin", ar: "الإدارة", en: "Admin", icon: "▦" },
-];
-const initialOrders = [
-  { id: "CG-2048", customer: "سارة محمد", merchant: "مطعم الميناء", total: "285 ج.م", status: "جديد" },
-  { id: "CG-2047", customer: "عمر أحمد", merchant: "سوبر ماركت النور", total: "420 ج.م", status: "قيد التجهيز" },
-  { id: "CG-2046", customer: "مريم علي", merchant: "كافيه بلو", total: "165 ج.م", status: "مع المندوب" },
-];
+type User = {
+  id: string; displayName: string; email: string | null; phone: string | null;
+  status: string; roles: string[];
+  merchants: { id: string; name: string; memberRole: string }[];
+  driver: { id: string; status: string } | null;
+};
+type Order = {
+  id: string; publicCode: string; status: string; currency: string; totalMinor: string;
+  createdAt: string; merchant?: { displayName: string };
+  customer?: { displayName: string };
+  address?: { recipient: string; addressLine: string; area: string; city: string };
+  items: { id?: string; productName: string; quantity: number }[];
+};
+type Merchant = { id: string; displayName: string; permissions: string[]; orderCount: number };
+type Task = {
+  id: string; status: string;
+  order: {
+    id: string; publicCode: string; status: string; currency: string; totalMinor: string;
+    merchant: { displayName: string; phone: string | null };
+    customer: { displayName: string };
+    address: { recipient: string; phone: string; addressLine: string; area: string; city: string; instructions: string | null } | null;
+    items: { productName: string; quantity: number }[];
+  };
+};
 
-export default function WorkspacePage() {
-  const [role, setRole] = useState<Role>("customer");
-  const [lang, setLang] = useState<"ar" | "en">("ar");
-  const [orders, setOrders] = useState(initialOrders);
-  const [category, setCategory] = useState("الكل");
-  const [cartCount, setCartCount] = useState(0);
-  const ar = lang === "ar";
-  const activeRole = roles.find((r) => r.id === role)!;
-  const filteredOrders = useMemo(() => category === "الكل" ? orders : orders.filter(o => o.status === category), [orders, category]);
-  const t = (a: string, e: string) => ar ? a : e;
-  const updateOrder = (id: string, status: string) => setOrders(current => current.map(o => o.id === id ? { ...o, status } : o));
-
-  return (
-    <main className="workspace" dir={ar ? "rtl" : "ltr"}>
-      <header className="workspace-top">
-        <a href="/" className="workspace-brand"><Image src="/city-go-logo.png" alt="CITY GO" width={62} height={62} unoptimized /><span>{t("مساحة تشغيل المنصة", "Platform workspace")}<small>YOUR CITY. ONE APP.</small></span></a>
-        <div className="workspace-top-actions"><span className="demo-pill">{t("عرض تجريبي", "DEMO PREVIEW")}</span><select aria-label="Language" value={lang} onChange={e => setLang(e.target.value as "ar" | "en")}><option value="ar">العربية</option><option value="en">English</option></select><a href="/">← {t("الرئيسية", "Home")}</a></div>
-      </header>
-
-      <section className="workspace-intro">
-        <div><span className="workspace-kicker">{t("CITY GO · الغردقة", "CITY GO · HURGHADA")}</span><h1>{t("كل المدينة، تحت إدارة واحدة.", "One city. One connected operation.")}</h1><p>{t("معاينة أولية لشاشات العميل والتاجر والمندوب والإدارة قبل ربط الحسابات والبيانات الحقيقية.", "A first look at customer, merchant, courier and admin experiences before real accounts and data are connected.")}</p></div>
-        <div className="workspace-stat"><span>{t("حالة النموذج", "Prototype status")}</span><strong>{t("واجهات تفاعلية", "Interactive UI")}</strong><small>{t("لا توجد طلبات أو مدفوعات حقيقية", "No live orders or payments")}</small></div>
-      </section>
-
-      <nav className="role-switch" aria-label="Choose workspace">
-        {roles.map(r => <button key={r.id} className={role === r.id ? "role-tab selected" : "role-tab"} onClick={() => setRole(r.id)}><span>{r.icon}</span>{ar ? r.ar : r.en}<b>{role === r.id ? "●" : "↗"}</b></button>)}
-      </nav>
-
-      <section className="workspace-content">
-        <aside className="workspace-sidebar">
-          <div className="workspace-profile"><div className="profile-avatar">{activeRole.icon}</div><div><b>{ar ? activeRole.ar : activeRole.en}</b><small>{t("حساب تجريبي", "Demo account")}</small></div></div>
-          {(role === "customer" ? [t("اكتشف الخدمات","Discover services"),t("طلباتي","My orders"),t("عناويني","My addresses"),t("المفضلة","Favourites"),t("الدعم","Support")] : role === "merchant" ? [t("ملخص المتجر","Store overview"),t("الطلبات الواردة","Incoming orders"),t("المنتجات","Products"),t("ساعات العمل","Opening hours"),t("التقارير","Reports")] : role === "courier" ? [t("لوحة المندوب","Courier overview"),t("المهام المتاحة","Available jobs"),t("تسليماتي","My deliveries"),t("الأرباح","Earnings"),t("المساعدة","Help")] : [t("نظرة عامة","Overview"),t("إدارة الطلبات","Order operations"),t("التجار","Merchants"),t("المندوبون","Couriers"),t("المالية والتقارير","Finance & reports"),t("سجل المراجعة","Audit log")]).map((item,i) => <div className={i === 0 ? "side-link side-active" : "side-link"} key={item}><span>{["◫","◷","◇","◎","⌁","▤"][i]}</span>{item}</div>)}
-          <div className="sidebar-foot">{t("منصة واحدة لخدمات مدينتك","One platform for your city")}</div>
-        </aside>
-
-        <div className="workspace-main">
-          <div className="workspace-heading"><div><span className="workspace-kicker">{t("لوحة التحكم","DASHBOARD")}</span><h2>{role === "customer" ? t("أهلاً بك في CITY GO","Welcome to CITY GO") : role === "merchant" ? t("إدارة متجرك","Manage your store") : role === "courier" ? t("جاهز لطلبك التالي؟","Ready for your next job?") : t("مركز عمليات CITY GO","CITY GO operations center")}</h2></div><span className="location-chip">⌖ {t("الغردقة، البحر الأحمر","Hurghada, Red Sea")}</span></div>
-
-          {role === "customer" && <>
-            <div className="customer-banner"><div><span>{t("كل احتياجاتك في مكان واحد","YOUR CITY. ONE APP.")}</span><h3>{t("اطلبها بسهولة. نوصّلها إليك.","Find it. Order it. We bring it.")}</h3><p>{t("استكشف المطاعم والمتاجر والخدمات القريبة منك.","Explore restaurants, shops and services around you.")}</p></div><div className="banner-symbol">CITY<br/>GO<span>✳</span></div></div>
-            <div className="workspace-section-title"><h3>{t("الخدمات","Services")}</h3><small>{t("اختر نقطة البداية","Choose where to start")}</small></div>
-            <div className="customer-services">{[["🍽️","CITY FOOD","مطاعم وكافيهات"],["🛒","CITY MART","احتياجات يومية"],["🛍️","CITY SHOP","متاجر محلية"],["📦","CITY EXPRESS","طرود ومستندات"],["🚗","CITY RIDE","حجز رحلة"],["✦","CITY PLUS","نقاط وخصومات"]].map((s,i)=><button key={s[1]} onClick={()=>setCartCount(c=>c+1)} className="customer-service"><span>{s[0]}</span><b>{s[1]}</b><small>{ar?s[2]:["Restaurants & cafés","Daily essentials","Local stores","Parcels & documents","Book a ride","Points & rewards"][i]}</small><em>↗</em></button>)}</div>
-            <div className="workspace-section-title"><h3>{t("اختيارات مميزة","Featured picks")}</h3><small>{t("أمثلة للعرض فقط","Sample content")}</small></div>
-            <div className="featured-row"><div><span>🍕</span><b>{t("مطاعم قريبة","Nearby restaurants")}</b><small>{t("اكتشف أماكن جديدة","Discover new places")}</small></div><div><span>🥑</span><b>{t("احتياجات البيت","Home essentials")}</b><small>{t("كل يوم أسهل","Make every day easier")}</small></div></div>
-            <div className="workspace-action-note">{t("عدد اختياراتك في هذه المعاينة:","Selections in this preview:")} <b>{cartCount}</b> · {t("لا يتم إنشاء سلة أو إرسال طلب فعلي.","No real cart or order is created.")}</div>
-          </>}
-
-          {role === "merchant" && <>
-            <div className="metric-grid"><div><small>{t("طلبات اليوم","Today's orders")}</small><strong>18</strong><em>+12%</em></div><div><small>{t("مبيعات تجريبية","Sample sales")}</small><strong>4,850 <i>ج.م</i></strong><em>{t("بيانات افتراضية","Mock data")}</em></div><div><small>{t("متوسط التجهيز","Avg. prep time")}</small><strong>18 <i>{t("دقيقة","min")}</i></strong><em>{t("هذا الأسبوع","This week")}</em></div></div>
-            <div className="workspace-section-title"><h3>{t("الطلبات الواردة","Incoming orders")}</h3><small>{t("يمكنك تجربة تغيير الحالة","Try changing order status")}</small></div>
-            <OrderTable orders={orders} onUpdate={updateOrder} ar={ar} />
-            <div className="merchant-tools"><div><b>＋ {t("إضافة منتج","Add a product")}</b><small>{t("إدارة الاسم والسعر والصورة والتوفر","Manage name, price, image and availability")}</small></div><div><b>◷ {t("ساعات العمل","Opening hours")}</b><small>{t("تحديد أوقات استقبال الطلبات","Set order availability")}</small></div></div>
-          </>}
-
-          {role === "courier" && <>
-            <div className="courier-banner"><div><span>{t("حالة التوفر","AVAILABILITY")}</span><h3>{t("ابدأ يومك مع CITY GO","Start your day with CITY GO")}</h3><p>{t("واجهة تجريبية لعرض المهام وتتبع التسليمات.","A demo view for jobs and delivery progress.")}</p></div><span className="courier-icon">🛵</span></div>
-            <div className="metric-grid"><div><small>{t("مهام اليوم","Today's jobs")}</small><strong>7</strong><em>{t("مثال توضيحي","Sample")}</em></div><div><small>{t("مسافة تقديرية","Estimated distance")}</small><strong>24 <i>km</i></strong><em>{t("بيانات افتراضية","Mock data")}</em></div><div><small>{t("مستحقات تقديرية","Estimated earnings")}</small><strong>310 <i>ج.م</i></strong><em>{t("غير قابلة للصرف","Not payable")}</em></div></div>
-            <div className="workspace-section-title"><h3>{t("مهام مقترحة","Suggested jobs")}</h3><small>{t("بيانات غير حقيقية","Not real jobs")}</small></div>
-            <div className="job-card"><span>📍</span><div><b>{t("استلام من مطعم الميناء","Pickup · Marina Restaurant")}</b><small>{t("منطقة السقالة · إلى الدهار","Sakala · to Dahar")}</small></div><strong>45 {t("ج.م","EGP")}</strong><button onClick={()=>alert(t("هذه مهمة تجريبية فقط، لم يتم إسنادها.","Demo job only. It has not been assigned."))}>{t("عرض التفاصيل","View details")}</button></div>
-            <div className="job-card"><span>📍</span><div><b>{t("توصيل من سوبر ماركت النور","Delivery · Al Noor Market")}</b><small>{t("الكورنيش · إلى الأحياء","Corniche · to districts")}</small></div><strong>38 {t("ج.م","EGP")}</strong><button onClick={()=>alert(t("هذه مهمة تجريبية فقط، لم يتم إسنادها.","Demo job only. It has not been assigned."))}>{t("عرض التفاصيل","View details")}</button></div>
-          </>}
-
-          {role === "admin" && <>
-            <div className="metric-grid"><div><small>{t("إجمالي الطلبات","Total orders")}</small><strong>126</strong><em>{t("عينة توضيحية","Sample only")}</em></div><div><small>{t("التجار المسجلون","Merchants")}</small><strong>24</strong><em>{t("غير متصلين فعلياً","Not connected")}</em></div><div><small>{t("المندوبون","Couriers")}</small><strong>16</strong><em>{t("غير متصلين فعلياً","Not connected")}</em></div></div>
-            <div className="workspace-section-title"><h3>{t("متابعة الطلبات","Order monitoring")}</h3><small>{t("تصفية وتحديث حالات تجريبية","Filter and update demo statuses")}</small></div>
-            <div className="order-filters">{["الكل","جديد","قيد التجهيز","مع المندوب"].map(s=><button key={s} className={category===s?"chosen":""} onClick={()=>setCategory(s)}>{ar?s:({الكل:"All",جديد:"New","قيد التجهيز":"Preparing","مع المندوب":"With courier"} as Record<string,string>)[s]}</button>)}</div>
-            <OrderTable orders={filteredOrders} onUpdate={updateOrder} ar={ar} />
-            <div className="admin-gates"><b>{t("بوابات ما قبل التشغيل","Pre-launch gates")}</b><span>✓ {t("تجهيز الواجهات","UI foundation")}</span><span>○ {t("اعتماد التجار والتحقق من المستندات","Merchant approval & documents")}</span><span>○ {t("ربط الدفع والتسويات بعد الموافقات","Payments & settlements after approval")}</span><span>○ {t("اختبار الأمان والنسخ الاحتياطي","Security & backup testing")}</span></div>
-          </>}
-        </div>
-      </section>
-      <footer className="workspace-footer"><span>© CITY GO · YOUR CITY. ONE APP.</span><span>{t("هذه معاينة تصميم وليست نظام تشغيل فعلياً.","Design preview — not a live operating system.")}</span></footer>
-    </main>
-  );
+function csrfToken() {
+  if (typeof document === "undefined") return "";
+  const entry = document.cookie.split("; ").find((part) => part.startsWith("citygo_csrf="));
+  return entry ? decodeURIComponent(entry.slice("citygo_csrf=".length)) : "";
+}
+async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (init.method && init.method !== "GET") headers.set("X-CSRF-Token", csrfToken());
+  const response = await fetch(path, { ...init, headers, credentials: "same-origin", cache: "no-store" });
+  if (response.status === 401 && retry && !path.includes("/auth/")) {
+    const refreshed = await fetch("/api/v1/auth/refresh", {
+      method: "POST", credentials: "same-origin", headers: { "X-CSRF-Token": csrfToken() },
+    });
+    if (refreshed.ok) return request<T>(path, init, false);
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "REQUEST_FAILED");
+  return payload as T;
+}
+function money(minor: string, currency: string) {
+  const value = Number(minor) / 100;
+  return new Intl.NumberFormat("en", { style: "currency", currency: currency || "EGP", maximumFractionDigits: 2 }).format(value);
+}
+function statusLabel(status: string) {
+  const labels: Record<string, string> = {
+    PENDING_MERCHANT: "بانتظار قبول المتجر", ACCEPTED: "تم قبول الطلب", PREPARING: "قيد التجهيز",
+    READY_FOR_PICKUP: "جاهز للاستلام", ASSIGNED: "تم تعيين مندوب", PICKED_UP: "خرج للتوصيل",
+    DELIVERED: "تم التسليم", CANCELLED: "ملغي", REJECTED: "مرفوض",
+    ASSIGNED_DRIVER: "مُسند", ACCEPTED_DRIVER: "مقبول",
+  };
+  return labels[status] ?? status.replaceAll("_", " ");
+}
+function friendlyError(code: string) {
+  const messages: Record<string, string> = {
+    INVALID_CREDENTIALS: "بيانات الدخول غير صحيحة.", RATE_LIMITED: "محاولات كثيرة. انتظر قليلاً ثم حاول.",
+    AUTH_NOT_CONFIGURED: "إعدادات تسجيل الدخول غير مكتملة على الخادم.",
+    TEMPORARY_UNAVAILABLE: "الخدمة غير متاحة مؤقتاً. حاول مرة أخرى.",
+    UNAUTHENTICATED: "انتهت الجلسة. سجّل الدخول مجدداً.", FORBIDDEN: "هذا الحساب لا يملك صلاحية هذه الصفحة.",
+    CUSTOMER_ORDERS_UNAVAILABLE: "تعذر تحميل الطلبات الآن.", MERCHANT_ORDERS_UNAVAILABLE: "تعذر تحميل طلبات المتجر.",
+    DRIVER_TASKS_UNAVAILABLE: "تعذر تحميل مهام التوصيل.",
+  };
+  return messages[code] ?? "لم نتمكن من إتمام العملية. (" + code + ")";
 }
 
-function OrderTable({orders,onUpdate,ar}:{orders:{id:string;customer:string;merchant:string;total:string;status:string}[];onUpdate:(id:string,status:string)=>void;ar:boolean}) {
-  return <div className="orders-table-wrap"><table className="orders-table"><thead><tr><th>{ar?"رقم الطلب":"Order"}</th><th>{ar?"العميل":"Customer"}</th><th>{ar?"المتجر":"Merchant"}</th><th>{ar?"الإجمالي":"Total"}</th><th>{ar?"الحالة":"Status"}</th><th>{ar?"تحديث":"Update"}</th></tr></thead><tbody>{orders.map(o=><tr key={o.id}><td><b>{o.id}</b></td><td>{o.customer}</td><td>{o.merchant}</td><td>{o.total}</td><td><span className="order-status">{o.status}</span></td><td><select aria-label={ar?"تحديث حالة الطلب":"Update order status"} value={o.status} onChange={e=>onUpdate(o.id,e.target.value)}><option>جديد</option><option>قيد التجهيز</option><option>مع المندوب</option><option>تم التسليم</option><option>ملغي</option></select></td></tr>)}</tbody></table>{orders.length===0&&<p className="empty-orders">{ar?"لا توجد طلبات في هذه الحالة.":"No orders in this status."}</p>}</div>;
+export default function WorkspacePage() {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [view, setView] = useState<"customer" | "merchant" | "courier" | "admin">("customer");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [merchants, setMerchants] = useState<Merchant[]>([]);
+  const [merchantId, setMerchantId] = useState("");
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [driverStatus, setDriverStatus] = useState("OFFLINE");
+  const [health, setHealth] = useState("checking");
+
+  const loadIdentity = useCallback(async () => {
+    const result = await request<{ user: User }>("/api/v1/me");
+    setUser(result.user);
+    const roles = result.user.roles;
+    const next = roles.includes("CUSTOMER") ? "customer"
+      : roles.includes("MERCHANT_OWNER") || roles.includes("MERCHANT_STAFF") ? "merchant"
+      : roles.includes("DRIVER") ? "courier" : "admin";
+    setView(next);
+    return result.user;
+  }, []);
+
+  const loadData = useCallback(async (activeUser: User, activeView: typeof view, selectedMerchant = merchantId) => {
+    setError("");
+    try {
+      if (activeView === "customer" && activeUser.roles.includes("CUSTOMER")) {
+        const data = await request<{ orders: Order[] }>("/api/v1/me/orders?page=1&pageSize=30");
+        setOrders(data.orders);
+      } else if (activeView === "merchant" && (activeUser.roles.includes("MERCHANT_OWNER") || activeUser.roles.includes("MERCHANT_STAFF"))) {
+        const data = await request<{ merchants: Merchant[] }>("/api/v1/merchant/me");
+        setMerchants(data.merchants);
+        const chosen = data.merchants.find((m) => m.id === selectedMerchant) ?? data.merchants[0];
+        setMerchantId(chosen?.id ?? "");
+        if (chosen) {
+          const result = await request<{ orders: Order[] }>(`/api/v1/merchant/orders?merchantId=${encodeURIComponent(chosen.id)}&page=1&pageSize=30`);
+          setOrders(result.orders);
+        } else setOrders([]);
+      } else if (activeView === "courier" && activeUser.roles.includes("DRIVER")) {
+        const [profile, data] = await Promise.all([
+          request<{ driver: { status: string } }>("/api/v1/driver/me"),
+          request<{ tasks: Task[] }>("/api/v1/driver/tasks"),
+        ]);
+        setDriverStatus(profile.driver.status);
+        setTasks(data.tasks);
+      }
+    } catch (err) {
+      setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED"));
+    }
+  }, [merchantId, view]);
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([
+      request<{ status: string }>("/api/health").then((x) => x.status).catch(() => "unavailable"),
+      request<{ user: User }>("/api/v1/me").catch(() => null),
+    ]).then(([apiStatus, identity]) => {
+      if (!mounted) return;
+      setHealth(apiStatus);
+      if (identity?.user) {
+        setUser(identity.user);
+        const roles = identity.user.roles;
+        const next = roles.includes("CUSTOMER") ? "customer"
+          : roles.includes("MERCHANT_OWNER") || roles.includes("MERCHANT_STAFF") ? "merchant"
+          : roles.includes("DRIVER") ? "courier" : "admin";
+        setView(next);
+      }
+      setLoading(false);
+    });
+    return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    if (user) void loadData(user, view);
+  }, [user, view, loadData]);
+
+  async function login(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      await request("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ identifier, password }) }, false);
+      const result = await request<{ user: User }>("/api/v1/me", {}, false);
+      setUser(result.user); setPassword("");
+    } catch (err) { setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED")); }
+    finally { setBusy(false); }
+  }
+  async function logout() {
+    setBusy(true);
+    try { await request("/api/v1/auth/logout", { method: "POST" }, false); }
+    catch (err) { setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED")); }
+    setUser(null); setOrders([]); setTasks([]); setMerchants([]); setBusy(false);
+  }
+  async function changeOrder(orderId: string, status: string) {
+    setBusy(true); setError("");
+    try {
+      await request(`/api/v1/orders/${orderId}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+      if (user) await loadData(user, view, merchantId);
+    } catch (err) { setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED")); }
+    finally { setBusy(false); }
+  }
+  async function taskAction(taskId: string, action: "accept" | "decline") {
+    setBusy(true); setError("");
+    try {
+      await request(`/api/v1/driver/tasks/${taskId}/${action}`, { method: "POST", body: "{}" });
+      if (user) await loadData(user, "courier");
+    } catch (err) { setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED")); }
+    finally { setBusy(false); }
+  }
+  async function availability(status: "AVAILABLE" | "OFFLINE") {
+    setBusy(true); setError("");
+    try {
+      await request("/api/v1/driver/me/status", { method: "PATCH", body: JSON.stringify({ status }) });
+      setDriverStatus(status);
+    } catch (err) { setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED")); }
+    finally { setBusy(false); }
+  }
+
+  const canMerchant = Boolean(user?.roles.some((r) => r === "MERCHANT_OWNER" || r === "MERCHANT_STAFF"));
+  const canCourier = Boolean(user?.roles.includes("DRIVER"));
+  const canCustomer = Boolean(user?.roles.includes("CUSTOMER"));
+  const availableViews = useMemo(() => [
+    ...(canCustomer ? [{ id: "customer" as const, label: "العميل" }] : []),
+    ...(canMerchant ? [{ id: "merchant" as const, label: "التاجر" }] : []),
+    ...(canCourier ? [{ id: "courier" as const, label: "المندوب" }] : []),
+    ...(user?.roles.includes("OPERATIONS_ADMIN") || user?.roles.includes("FINANCE_ADMIN") ? [{ id: "admin" as const, label: "الإدارة" }] : []),
+  ], [canCustomer, canMerchant, canCourier, user]);
+
+  if (loading) return <main className="live-workspace" dir="rtl"><div className="live-loading">جاري التحقق من اتصال CITY GO...</div></main>;
+
+  if (!user) return (
+    <main className="live-workspace" dir="rtl">
+      <header className="live-header"><a href="/"><Image src="/city-go-logo.png" alt="CITY GO" width={66} height={66} unoptimized /><span><b>CITY GO</b><small>YOUR CITY. ONE APP.</small></span></a><a href="/">العودة للرئيسية ←</a></header>
+      <section className="live-login">
+        <div className="live-login-copy"><span className="live-eyebrow">CITY GO · HURGHADA</span><h1>كل المدينة، تحت إدارة واحدة.</h1><p>سجّل الدخول للوصول إلى حسابك وبياناتك الحقيقية. لا توجد حسابات تجريبية أو طلبات وهمية في هذه المساحة.</p><div className="live-health"><i className={health === "ready" ? "health-dot ready" : "health-dot"} /> حالة الخادم: {health === "ready" ? "متصل بقاعدة البيانات" : "غير متاح حالياً"}</div></div>
+        <form className="live-login-card" onSubmit={login}>
+          <span className="live-eyebrow">SECURE SIGN IN</span><h2>تسجيل الدخول</h2><p>استخدم البريد الإلكتروني أو رقم الهاتف المسجل.</p>
+          <label>البريد الإلكتروني أو الهاتف<input autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required maxLength={254} /></label>
+          <label>كلمة المرور<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required maxLength={256} /></label>
+          {error && <div className="live-error" role="alert">{error}</div>}
+          <button className="live-primary" disabled={busy}>{busy ? "جارٍ تسجيل الدخول..." : "دخول آمن ←"}</button>
+          <small>لا يوجد تسجيل عام مفعّل بعد. إنشاء الحسابات يتم عبر إجراء إداري معتمد.</small>
+        </form>
+      </section>
+    </main>
+  );
+
+  return (
+    <main className="live-workspace" dir="rtl">
+      <header className="live-header"><a href="/"><Image src="/city-go-logo.png" alt="CITY GO" width={58} height={58} unoptimized /><span><b>CITY GO</b><small>YOUR CITY. ONE APP.</small></span></a><div className="live-user"><span>{user.displayName}</span><button onClick={logout} disabled={busy}>تسجيل الخروج</button></div></header>
+      <section className="live-welcome"><div><span className="live-eyebrow">CITY GO · مساحة التشغيل</span><h1>أهلاً، {user.displayName}</h1><p>بيانات الحساب والطلبات تُحمّل مباشرة من قاعدة البيانات.</p></div><div className="live-connection"><i className="health-dot ready" /> قاعدة البيانات متصلة</div></section>
+      {availableViews.length > 1 && <nav className="live-tabs">{availableViews.map((item) => <button key={item.id} className={view === item.id ? "selected" : ""} onClick={() => setView(item.id)}>{item.label}</button>)}</nav>}
+      {error && <div className="live-error live-page-error" role="alert">{error}</div>}
+
+      {view === "customer" && canCustomer && <section className="live-panel">
+        <div className="live-panel-heading"><div><span className="live-eyebrow">CUSTOMER ACCOUNT</span><h2>طلباتي</h2></div><button onClick={() => void loadData(user, "customer")} disabled={busy}>تحديث ↻</button></div>
+        {orders.length === 0 ? <div className="live-empty">لا توجد طلبات مرتبطة بحسابك حتى الآن.</div> : <div className="live-order-list">{orders.map((order) => <article className="live-order" key={order.id}><div className="live-order-top"><b>{order.publicCode}</b><span>{statusLabel(order.status)}</span></div><p>{order.merchant?.displayName ?? "CITY GO"} · {new Date(order.createdAt).toLocaleString("ar-EG")}</p><div className="live-order-items">{order.items.map((item, i) => <span key={item.id ?? i}>{item.productName} × {item.quantity}</span>)}</div><strong>{money(order.totalMinor, order.currency)}</strong></article>)}</div>}
+      </section>}
+
+      {view === "merchant" && canMerchant && <section className="live-panel">
+        <div className="live-panel-heading"><div><span className="live-eyebrow">MERCHANT WORKSPACE</span><h2>طلبات المتجر</h2></div><button onClick={() => user && void loadData(user, "merchant", merchantId)} disabled={busy}>تحديث ↻</button></div>
+        {merchants.length > 1 && <label className="live-select-label">المتجر<select value={merchantId} onChange={(e) => { setMerchantId(e.target.value); if (user) void loadData(user, "merchant", e.target.value); }}>{merchants.map((m) => <option value={m.id} key={m.id}>{m.displayName}</option>)}</select></label>}
+        {!merchants.length ? <div className="live-empty">لا يوجد متجر نشط مرتبط بهذا الحساب.</div> : orders.length === 0 ? <div className="live-empty">لا توجد طلبات حالياً لهذا المتجر.</div> : <div className="live-order-list">{orders.map((order) => <article className="live-order" key={order.id}><div className="live-order-top"><b>{order.publicCode}</b><span>{statusLabel(order.status)}</span></div><p>العميل: {order.customer?.displayName ?? "—"} · {new Date(order.createdAt).toLocaleString("ar-EG")}</p><div className="live-order-items">{order.items.map((item, i) => <span key={item.id ?? i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-order-bottom"><strong>{money(order.totalMinor, order.currency)}</strong><div className="live-order-actions">
+          {order.status === "PENDING_MERCHANT" && <><button onClick={() => changeOrder(order.id, "ACCEPTED")} disabled={busy}>قبول الطلب</button><button className="danger" onClick={() => changeOrder(order.id, "REJECTED")} disabled={busy}>رفض</button></>}
+          {order.status === "ACCEPTED" && <button onClick={() => changeOrder(order.id, "PREPARING")} disabled={busy}>بدء التجهيز</button>}
+          {order.status === "PREPARING" && <button onClick={() => changeOrder(order.id, "READY_FOR_PICKUP")} disabled={busy}>جاهز للاستلام</button>}
+        </div></div></article>)}</div>}
+      </section>}
+
+      {view === "courier" && canCourier && <section className="live-panel">
+        <div className="live-panel-heading"><div><span className="live-eyebrow">COURIER WORKSPACE</span><h2>مهام التوصيل</h2></div><button onClick={() => user && void loadData(user, "courier")} disabled={busy}>تحديث ↻</button></div>
+        <div className="live-availability"><span>حالة التوفر: <b>{driverStatus === "AVAILABLE" ? "متاح لاستلام المهام" : driverStatus}</b></span><button onClick={() => availability(driverStatus === "AVAILABLE" ? "OFFLINE" : "AVAILABLE")} disabled={busy}>{driverStatus === "AVAILABLE" ? "إيقاف التوفر" : "تفعيل التوفر"}</button></div>
+        {tasks.length === 0 ? <div className="live-empty">لا توجد مهام مسندة إليك حالياً.</div> : <div className="live-order-list">{tasks.map((task) => <article className="live-order" key={task.id}><div className="live-order-top"><b>{task.order.publicCode}</b><span>{statusLabel(task.status)}</span></div><p>المتجر: {task.order.merchant.displayName} · العميل: {task.order.customer.displayName}</p><p>العنوان: {task.order.address ? [task.order.address.addressLine, task.order.address.area, task.order.address.city].filter(Boolean).join("، ") : "غير محدد"}</p><div className="live-order-items">{task.order.items.map((item, i) => <span key={i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-order-bottom"><strong>{money(task.order.totalMinor, task.order.currency)}</strong><div className="live-order-actions">{task.status === "ASSIGNED" && <><button onClick={() => taskAction(task.id, "accept")} disabled={busy}>قبول المهمة</button><button className="danger" onClick={() => taskAction(task.id, "decline")} disabled={busy}>رفض المهمة</button></>}</div></div></article>)}</div>}
+      </section>}
+
+      {view === "admin" && <section className="live-panel"><span className="live-eyebrow">ADMIN ACCESS</span><h2>مساحة الإدارة</h2><div className="live-empty">صلاحية الإدارة مسجلة، لكن لوحة العمليات الحقيقية وتقارير الإدارة ستُفعّل في دفعة مستقلة بعد بناء واجهاتها وربطها بنقاط API مخصصة.</div></section>}
+      <footer className="live-footer">CITY GO · YOUR CITY. ONE APP. <span>Hurghada, Red Sea, Egypt</span></footer>
+    </main>
+  );
 }
