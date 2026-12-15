@@ -26,7 +26,7 @@ export async function acceptDriverTask(
       const task = await tx.deliveryTask.findUnique({
         where: { id: taskId },
         select: {
-          id: true, status: true, driverId: true,
+          id: true, status: true, driverId: true, acceptedAt: true,
           driver: { select: { id: true, status: true } },
         },
       });
@@ -39,7 +39,7 @@ export async function acceptDriverTask(
         driverStatus: task.driver?.status ?? null,
       });
       if (!decision.allowed) return { ok: false, code: decision.reason } as const;
-      const acceptedAt = new Date();
+      const acceptedAt = task.acceptedAt ?? new Date();
       if (!decision.idempotent) {
         const changed = await tx.deliveryTask.updateMany({
           where: { id: task.id, status: "ASSIGNED", driverId: actor.driverProfileId },
