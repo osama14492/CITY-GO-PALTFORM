@@ -165,6 +165,9 @@ export async function createOrder(
         },
         select: { id: true },
       });
+      if (input.fulfillmentType === "DELIVERY") {
+        await tx.deliveryTask.create({ data: { orderId: order.id, status: "OFFERED" } });
+      }
       await tx.orderStatusHistory.create({
         data: { orderId: order.id, fromStatus: null, toStatus: "PENDING_MERCHANT", changedById: actor.userId },
       });
