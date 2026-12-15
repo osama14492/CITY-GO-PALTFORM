@@ -77,7 +77,7 @@ test("support receives a limited projection and requires its explicit permission
   const support = actor({ roles: ["SUPPORT"], supportCaseOrderIds: ["order-1"] });
   assert.equal(auth.resolveOrderReadScope(support, targetOrder).view, "support_limited");
   const unassignedSupport = actor({ roles: ["SUPPORT"] });
-  assert.deepEqual(auth.resolveOrderReadScope(unassignedSupport, targetOrder), { allowed: false, reason: "NO_ROLE" });
+  assert.deepEqual(auth.resolveOrderReadScope(unassignedSupport, targetOrder), { allowed: false, reason: "NOT_OWNER" });
   const projected = auth.projectSupportOrder({
     id: "o1", publicCode: "CG-1", status: "ACCEPTED", createdAt: new Date(),
     customerNote: "Leave at reception", phone: "01000000000", address: "private address",
