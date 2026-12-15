@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const clean = (value: unknown, max: number) => typeof value === "string" ? value.trim().replace(/\\s+/g, " ").slice(0, max) : "";
+const clean = (value: unknown, max: number) => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "";
 
 async function authorizedMerchant(request: NextRequest, merchantId: string) {
   const config = getAuthHttpConfig();
@@ -53,7 +53,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ m
   const legalName = clean(input.legalName, 160);
   const displayName = clean(input.displayName, 100);
   const phone = clean(input.phone, 24);
-  if (legalName.length < 2 || displayName.length < 2 || (phone && !/^\\+?[0-9 ()-]{7,24}$/.test(phone))) {
+  if (legalName.length < 2 || displayName.length < 2 || (phone && !/^\+?[0-9 ()-]{7,24}$/.test(phone))) {
     return authJson({ error: "INVALID_INPUT" }, 400);
   }
 
