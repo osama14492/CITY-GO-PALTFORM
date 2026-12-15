@@ -25,6 +25,8 @@ export interface AuthenticatedActor {
   merchantIds: readonly string[];
   /** Driver profile ID loaded from the database, if the actor is a driver. */
   driverProfileId?: string;
+  /** Order IDs covered by active, assigned support cases. Omitted means no case access. */
+  supportCaseOrderIds?: readonly string[];
   /** Set only after the authentication layer has verified an MFA challenge. */
   mfaVerified: boolean;
 }
@@ -87,6 +89,7 @@ export function canAccessMerchant(actor: AuthenticatedActor, merchantId: string)
 }
 
 export interface OrderAccessTarget {
+  id?: string;
   customerId: string;
   merchantId: string;
   assignedDriverProfileId?: string | null;
@@ -127,7 +130,11 @@ export function resolveOrderReadScope(
     return { allowed: true, view: "driver" };
   }
 
-  if (actor.roles.includes("SUPPORT") && hasPermission(actor, "order:read:support-limited")) {
+  if (
+    actor.roles.includes("SUPPORT") &&
+    order.id !== undefined && actor.supportCaseOrderIds?.includes(order.id) &&
+    hasPermission(actor, "order:read:support-limited")
+  ) {
     return { allowed: true, view: "support_limited" };
   }
   if (actor.roles.includes("FINANCE_ADMIN")) {
