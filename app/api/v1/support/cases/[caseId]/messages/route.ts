@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "../../../../../../../../lib/db/prisma";
 import { resolveRequestActor, readUniqueCookie } from "../../../../../../../../backend/auth/request-actor";
-import { hasPermission } from "../../../../../../../../backend/auth/authorization";
+import { hasPermission, type AuthenticatedActor } from "../../../../../../../../backend/auth/authorization";
 import { verifyCsrfToken } from "../../../../../../../../backend/auth/cookie-security";
 import { authJson, getAuthHttpConfig, hasTrustedOrigin } from "../../../../../../../../backend/auth/http-boundary";
 
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-async function access(caseId: string, actor: { userId: string; roles: readonly string[]; mfaVerified: boolean }) {
+async function access(caseId: string, actor: AuthenticatedActor) {
   const item = await prisma.supportCase.findUnique({
     where: { id: caseId },
     select: { id: true, createdById: true, assignedToId: true },
