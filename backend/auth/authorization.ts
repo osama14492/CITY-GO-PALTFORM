@@ -98,28 +98,41 @@ export function resolveOrderReadScope(
       : { allowed: false, reason: "MFA_REQUIRED" };
   }
 
-  if (actor.roles.includes("CUSTOMER")) {
-    return actor.userId === order.customerId
-      ? { allowed: true, view: "customer" }
-      : { allowed: false, reason: "NOT_OWNER" };
+  // Users may legitimately hold more than one role; test every applicable
+  // tenant/assignment scope before denying access.
+  if (actor.roles.includes("CUSTOMER") && actor.userId === order.customerId) {
+    return { allowed: true, view: "customer" };
   }
 
-  if (actor.roles.includes("MERCHANT_OWNER") || actor.roles.includes("MERCHANT_STAFF")) {
-    return actor.merchantIds.includes(order.merchantId)
-      ? { allowed: true, view: "merchant" }
-      : { allowed: false, reason: "NOT_OWNER" };
+  if (
+    (actor.roles.includes("MERCHANT_OWNER") || actor.roles.includes("MERCHANT_STAFF")) &&
+    actor.merchantIds.includes(order.merchantId)
+  ) {
+    return { allowed: true, view: "merchant" };
   }
 
-  if (actor.roles.includes("DRIVER")) {
-    return actor.driverProfileId && actor.driverProfileId === order.assignedDriverProfileId
-      ? { allowed: true, view: "driver" }
-      : { allowed: false, reason: "NOT_ASSIGNED" };
+  if (
+    actor.roles.includes("DRIVER") &&
+    actor.driverProfileId &&
+    actor.driverProfileId === order.assignedDriverProfileId
+  ) {
+    return { allowed: true, view: "driver" };
   }
 
   if (actor.roles.includes("SUPPORT")) return { allowed: true, view: "support_limited" };
-  if (actor.roles.includes("FINANCE_ADMIN")) return { allowed: true, view: "finance_limited" };
+  if (actor.roles.includes("FINANCE_ADMIN")) {
+    return actor.mfaVerified
+      ? { allowed: true, view: "finance_limited" }
+      : { allowed: false, reason: "MFA_REQUIRED" };
+  }
 
-  return { allowed: false, reason: "NO_ROLE" };
+  const hasScopedRole = actor.roles.some((role) =>
+    role === "CUSTOMER" || role === "MERCHANT_OWNER" ||
+    role === "MERCHANT_STAFF" || role === "DRIVER"
+  );
+  return hasScopedRole
+    ? { allowed: false, reason: "NOT_OWNER" }
+    : { allowed: false, reason: "NO_ROLE" };
 }
 
 /**
