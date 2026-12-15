@@ -28,7 +28,8 @@ const tokens = loadTs("../auth/access-token.ts");
 const authz = loadTs("../auth/authorization.ts");
 const requestActor = loadTs("../auth/request-actor.ts", {
   "./authorization": authz,
-  "./access-token": tokens,\n  "./mfa-proof": loadTs("../auth/mfa-proof.ts"),
+  "./access-token": tokens,
+  "./mfa-proof": loadTs("../auth/mfa-proof.ts"),
 });
 const secret = "test-only-secret-with-at-least-32-bytes";
 const now = new Date("2026-12-15T12:00:00.000Z");
@@ -73,6 +74,7 @@ test("request actor is rebuilt from active database roles and memberships", asyn
         { merchantId: "merchant-paused", memberRole: "VIEWER", merchant: { status: "PAUSED" } },
       ],
       assignedSupportCases: [{ orderId: "order-open" }],
+      mfaCredential: null,
       driver: null,
     };
   } } };
