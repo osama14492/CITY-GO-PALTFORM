@@ -379,7 +379,7 @@ export default function WorkspacePage() {
 
   return (
     <main className="live-workspace" dir="rtl">
-      <header className="live-header"><a href="/"><Image src="/city-go-logo.png" alt="CITY GO" width={58} height={58} unoptimized /><span><b>CITY GO</b><small>YOUR CITY. ONE APP.</small></span></a><div className="live-user"><a className="live-account-link" href="/account">حسابي وعناويني</a><span>{user.displayName}</span><button onClick={logout} disabled={busy}>تسجيل الخروج</button></div></header>
+      <header className="live-header"><a href="/"><Image src="/city-go-logo.png" alt="CITY GO" width={58} height={58} unoptimized /><span><b>CITY GO</b><small>YOUR CITY. ONE APP.</small></span></a><div className="live-user"><a className="live-account-link" href="/account">حسابي وعناويني</a>{(user.roles.includes("SUPPORT") || user.roles.includes("OPERATIONS_ADMIN")) && <a className="live-account-link" href="/support/desk">مركز إدارة الدعم</a>}<span>{user.displayName}</span><button onClick={logout} disabled={busy}>تسجيل الخروج</button></div></header>
       <section className="live-welcome"><div><span className="live-eyebrow">CITY GO · مساحة التشغيل</span><h1>أهلاً، {user.displayName}</h1><p>بيانات الحساب والطلبات تُحمّل مباشرة من قاعدة البيانات.</p></div><div className="live-connection"><i className="health-dot ready" /> قاعدة البيانات متصلة</div></section>
       {availableViews.length > 1 && <nav className="live-tabs">{availableViews.map((item) => <button key={item.id} className={view === item.id ? "selected" : ""} onClick={() => setView(item.id)}>{item.label}</button>)}</nav>}
       {error && <div className="live-error live-page-error" role="alert">{error}</div>}
