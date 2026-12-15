@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import "./profile.css";
 
 type Merchant = { id: string; legalName: string; displayName: string; phone: string | null; status: string; slug: string; updatedAt: string };
 type MerchantChoice = { id: string; displayName: string };
