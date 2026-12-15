@@ -56,6 +56,10 @@ enum DeliveryTaskStatus {
   FAILED
   CANCELLED
 }
+enum IdempotencyState {
+  PROCESSING
+  COMPLETED
+}
 enum LedgerEntryType {
   CAPTURE
   COMMISSION
@@ -83,6 +87,7 @@ model User {
   placedOrders Order[]      @relation("CustomerOrders")
   auditEvents  AuditLog[]   @relation("AuditActor")
   refreshTokens RefreshToken[]
+  idempotencyRecords IdempotencyRecord[]
 }
 
 model Role {
@@ -199,7 +204,6 @@ model Order {
   discountMinor      BigInt          @default(0)
   totalMinor         BigInt
   customerNote       String?
-  idempotencyKey     String          @unique
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
   customer           User            @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
@@ -209,6 +213,7 @@ model Order {
   items              OrderItem[]
   history            OrderStatusHistory[]
   deliveryTask       DeliveryTask?
+  ledgerEntries      LedgerEntry[]
   @@index([merchantId, status, createdAt])
   @@index([customerId, createdAt])
 }
@@ -277,7 +282,9 @@ model LedgerEntry {
   reference   String          @unique
   createdAt   DateTime        @default(now())
   account     LedgerAccount   @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  order       Order?          @relation(fields: [orderId], references: [id], onDelete: Restrict)
   @@index([accountId, createdAt])
+  @@index([orderId, createdAt])
 }
 
 model AuditLog {
@@ -309,4 +316,27 @@ model RefreshToken {
   @@index([userId, revokedAt])
   @@index([familyId, revokedAt])
   @@index([expiresAt])
+}
+
+
+/// Actor-scoped idempotency reservation and replay cache.
+/// Claim/complete/expire operations must be atomic in the same DB transaction as the business write.
+model IdempotencyRecord {
+  id             String           @id @default(uuid()) @db.Uuid
+  actorId        String           @db.Uuid
+  key            String           @db.VarChar(128)
+  requestHash    String           @db.VarChar(64)
+  state          IdempotencyState @default(PROCESSING)
+  resourceType   String           @db.VarChar(40)
+  resourceId     String?
+  responseStatus Int?
+  responseBody   Json?
+  expiresAt      DateTime
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  actor          User             @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@unique([actorId, key])
+  @@index([state, expiresAt])
+  @@index([resourceType, resourceId])
 }

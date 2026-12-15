@@ -36,6 +36,7 @@ const order = loadTs("../orders/order-rules.ts");
 const inputs = loadTs("../auth/auth-input.ts");
 const sessions = loadTs("../auth/session-policy.ts");
 const tokenCrypto = loadTs("../auth/refresh-token-crypto.ts", { "./session-policy": sessions });
+const idempotency = loadTs("../orders/idempotency-policy.ts");
 
 const targetOrder = {
   customerId: "customer-1",
@@ -178,4 +179,44 @@ test("refresh token generation returns a one-time secret and a SHA-256 hash", ()
   assert.notEqual(first.rawToken, second.rawToken);
   assert.equal(tokenCrypto.hashRefreshTokenSecret(first.rawToken), first.tokenHash);
   assert.throws(() => tokenCrypto.hashRefreshTokenSecret("not-a-valid-token"), TypeError);
+});
+
+
+test("idempotency distinguishes new, replayed, conflicting and in-progress requests", () => {
+  const now = new Date("2026-12-15T12:00:00.000Z");
+  const requestHash = "a".repeat(64);
+  const active = {
+    requestHash,
+    state: "COMPLETED",
+    expiresAt: new Date("2026-12-16T12:00:00.000Z"),
+    responseStatus: 201,
+    responseBody: { orderId: "order-1" },
+  };
+  assert.deepEqual(idempotency.evaluateIdempotencyRecord(null, requestHash, now), { kind: "EXECUTE" });
+  assert.deepEqual(idempotency.evaluateIdempotencyRecord(active, requestHash, now), {
+    kind: "REPLAY", statusCode: 201, body: { orderId: "order-1" },
+  });
+  assert.deepEqual(idempotency.evaluateIdempotencyRecord({ ...active, requestHash: "b".repeat(64) }, requestHash, now), {
+    kind: "CONFLICT",
+  });
+  assert.deepEqual(idempotency.evaluateIdempotencyRecord({ ...active, state: "PROCESSING" }, requestHash, now), {
+    kind: "IN_PROGRESS",
+  });
+  assert.deepEqual(idempotency.evaluateIdempotencyRecord({ ...active, expiresAt: now }, requestHash, now), {
+    kind: "EXECUTE",
+  });
+});
+
+test("idempotency rejects malformed hashes and corrupt completed records", () => {
+  const now = new Date("2026-12-15T12:00:00.000Z");
+  assert.equal(idempotency.isValidRequestHash("f".repeat(64)), true);
+  assert.equal(idempotency.isValidRequestHash("not-a-hash"), false);
+  assert.deepEqual(idempotency.evaluateIdempotencyRecord(null, "bad", now), {
+    kind: "INVALID_REQUEST_HASH",
+  });
+  assert.deepEqual(idempotency.evaluateIdempotencyRecord({
+    requestHash: "c".repeat(64), state: "COMPLETED",
+    expiresAt: new Date("2026-12-16T12:00:00.000Z"),
+    responseStatus: null, responseBody: null,
+  }, "c".repeat(64), now), { kind: "INVALID_RECORD" });
 });
