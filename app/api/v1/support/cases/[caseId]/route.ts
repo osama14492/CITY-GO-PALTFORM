@@ -4,6 +4,7 @@ import { resolveRequestActor, readUniqueCookie } from "../../../../../../backend
 import { hasPermission } from "../../../../../../backend/auth/authorization";
 import { verifyCsrfToken } from "../../../../../../backend/auth/cookie-security";
 import { authJson, getAuthHttpConfig, hasTrustedOrigin } from "../../../../../../backend/auth/http-boundary";
+import { evaluateSupportCaseAction } from "../../../../../../backend/support/support-case-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,32 +54,38 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ c
       if (action === "assign") {
         if (!isAdmin) return { error: "FORBIDDEN" as const };
         const assigneeId = typeof input.assigneeId === "string" ? input.assigneeId : "";
-        if (assigneeId && !UUID.test(assigneeId)) return { error: "INVALID_ASSIGNEE" as const };
-        if (assigneeId) {
-          const eligible = await tx.user.findFirst({
-            where: { id: assigneeId, status: "ACTIVE", roles: { some: { role: { code: "SUPPORT" } } } },
-            select: { id: true },
-          });
-          if (!eligible) return { error: "SUPPORT_AGENT_NOT_FOUND" as const };
-        }
+        if (!UUID.test(assigneeId)) return { error: "INVALID_ASSIGNEE" as const };
+        const eligible = await tx.user.findFirst({
+          where: { id: assigneeId, status: "ACTIVE", roles: { some: { role: { code: "SUPPORT" } } } },
+          select: { id: true },
+        });
+        const decision = evaluateSupportCaseAction({
+          kind: "ASSIGN", actorRoles: actor.roles, currentStatus: current.status, assigneeActive: Boolean(eligible),
+        });
+        if (!decision.allowed) return { error: decision.reason === "INVALID_STATUS" ? "CASE_NOT_ASSIGNABLE" as const : "SUPPORT_AGENT_NOT_FOUND" as const };
         const updated = await tx.supportCase.update({
-          where: { id: caseId }, data: { assignedToId: assigneeId || null },
+          where: { id: caseId }, data: { assignedToId: assigneeId, status: decision.nextStatus, resolvedAt: null },
           select: { id: true, status: true, assignedToId: true, updatedAt: true, resolvedAt: true },
         });
-        await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_ASSIGNED", entityType: "SupportCase", entityId: caseId, metadata: { assigneeId: assigneeId || null } } });
+        await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_ASSIGNED", entityType: "SupportCase", entityId: caseId, metadata: { assigneeId } } });
         return { updated };
       }
 
       if (action === "status") {
         const nextStatus = input.status;
-        if (!["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"].includes(String(nextStatus))) return { error: "INVALID_STATUS" as const };
-        if (!isAdmin && current.assignedToId !== actor.userId) return { error: "CLAIM_CASE_FIRST" as const };
+        const actionKind = nextStatus === "IN_PROGRESS" ? "START" : nextStatus === "RESOLVED" ? "RESOLVE" : nextStatus === "CLOSED" ? "CLOSE" : null;
+        if (!actionKind) return { error: "INVALID_STATUS" as const };
+        const decision = evaluateSupportCaseAction({
+          kind: actionKind, actorRoles: actor.roles, currentStatus: current.status,
+          assignedToActor: current.assignedToId === actor.userId,
+        });
+        if (!decision.allowed) return { error: decision.reason === "NOT_ASSIGNED" ? "CLAIM_CASE_FIRST" as const : "INVALID_STATUS_TRANSITION" as const };
         const updated = await tx.supportCase.update({
           where: { id: caseId },
-          data: { status: nextStatus as "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED", resolvedAt: nextStatus === "RESOLVED" || nextStatus === "CLOSED" ? new Date() : null },
+          data: { status: decision.nextStatus, resolvedAt: decision.nextStatus === "RESOLVED" || decision.nextStatus === "CLOSED" ? new Date() : null },
           select: { id: true, status: true, assignedToId: true, updatedAt: true, resolvedAt: true },
         });
-        await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_STATUS_CHANGED", entityType: "SupportCase", entityId: caseId, metadata: { status: String(nextStatus) } } });
+        await tx.auditLog.create({ data: { actorId: actor.userId, action: "SUPPORT_CASE_STATUS_CHANGED", entityType: "SupportCase", entityId: caseId, metadata: { status: decision.nextStatus } } });
         return { updated };
       }
       return { error: "INVALID_ACTION" as const };
