@@ -1,0 +1,146 @@
+/**
+ * CITY GO authorization primitives.
+ *
+ * These helpers do not authenticate a request. Callers must construct the
+ * context only from a verified server-side session, then enforce resource
+ * ownership in the database query itself.
+ */
+
+export const APP_ROLES = [
+  "CUSTOMER",
+  "MERCHANT_OWNER",
+  "MERCHANT_STAFF",
+  "DRIVER",
+  "SUPPORT",
+  "OPERATIONS_ADMIN",
+  "FINANCE_ADMIN",
+] as const;
+
+export type AppRole = (typeof APP_ROLES)[number];
+
+export interface AuthenticatedActor {
+  userId: string;
+  roles: readonly AppRole[];
+  /** Active merchant memberships loaded from the database for this actor. */
+  merchantIds: readonly string[];
+  /** Driver profile ID loaded from the database, if the actor is a driver. */
+  driverProfileId?: string;
+  /** Set only after the authentication layer has verified an MFA challenge. */
+  mfaVerified: boolean;
+}
+
+export type Permission =
+  | "catalog:read"
+  | "profile:write:self"
+  | "address:write:self"
+  | "order:create:self"
+  | "order:read:self"
+  | "order:read:merchant"
+  | "order:manage:merchant"
+  | "order:read:assigned"
+  | "order:manage:assigned"
+  | "merchant:catalog:manage"
+  | "merchant:approve"
+  | "merchant:suspend"
+  | "finance:read"
+  | "finance:write"
+  | "audit:read"
+  | "user:suspend";
+
+const rolePermissions: Record<AppRole, readonly Permission[]> = {
+  CUSTOMER: ["catalog:read", "profile:write:self", "address:write:self", "order:create:self", "order:read:self"],
+  MERCHANT_OWNER: ["catalog:read", "order:read:merchant", "order:manage:merchant", "merchant:catalog:manage"],
+  MERCHANT_STAFF: ["catalog:read", "order:read:merchant", "order:manage:merchant", "merchant:catalog:manage"],
+  DRIVER: ["catalog:read", "order:read:assigned", "order:manage:assigned"],
+  SUPPORT: ["catalog:read", "audit:read"],
+  OPERATIONS_ADMIN: [
+    "catalog:read", "order:read:merchant", "order:manage:merchant",
+    "order:read:assigned", "order:manage:assigned", "merchant:approve",
+    "merchant:suspend", "user:suspend", "audit:read",
+  ],
+  FINANCE_ADMIN: ["catalog:read", "finance:read", "finance:write", "audit:read"],
+};
+
+export function hasPermission(actor: AuthenticatedActor, permission: Permission): boolean {
+  if (!actor.userId || !Array.isArray(actor.roles)) return false;
+  return actor.roles.some((role) => rolePermissions[role]?.includes(permission) === true);
+}
+
+export function canAccessMerchant(actor: AuthenticatedActor, merchantId: string): boolean {
+  if (!merchantId) return false;
+  if (actor.roles.includes("OPERATIONS_ADMIN")) return actor.mfaVerified;
+  return (actor.roles.includes("MERCHANT_OWNER") || actor.roles.includes("MERCHANT_STAFF")) &&
+    actor.merchantIds.includes(merchantId);
+}
+
+export interface OrderAccessTarget {
+  customerId: string;
+  merchantId: string;
+  assignedDriverProfileId?: string | null;
+}
+
+export type OrderReadScope =
+  | { allowed: true; view: "customer" | "merchant" | "driver" | "operations" | "support_limited" | "finance_limited" }
+  | { allowed: false; reason: "NO_ROLE" | "NOT_OWNER" | "NOT_ASSIGNED" | "MFA_REQUIRED" };
+
+export function resolveOrderReadScope(
+  actor: AuthenticatedActor,
+  order: OrderAccessTarget,
+): OrderReadScope {
+  if (actor.roles.includes("OPERATIONS_ADMIN")) {
+    return actor.mfaVerified
+      ? { allowed: true, view: "operations" }
+      : { allowed: false, reason: "MFA_REQUIRED" };
+  }
+
+  if (actor.roles.includes("CUSTOMER")) {
+    return actor.userId === order.customerId
+      ? { allowed: true, view: "customer" }
+      : { allowed: false, reason: "NOT_OWNER" };
+  }
+
+  if (actor.roles.includes("MERCHANT_OWNER") || actor.roles.includes("MERCHANT_STAFF")) {
+    return actor.merchantIds.includes(order.merchantId)
+      ? { allowed: true, view: "merchant" }
+      : { allowed: false, reason: "NOT_OWNER" };
+  }
+
+  if (actor.roles.includes("DRIVER")) {
+    return actor.driverProfileId && actor.driverProfileId === order.assignedDriverProfileId
+      ? { allowed: true, view: "driver" }
+      : { allowed: false, reason: "NOT_ASSIGNED" };
+  }
+
+  if (actor.roles.includes("SUPPORT")) return { allowed: true, view: "support_limited" };
+  if (actor.roles.includes("FINANCE_ADMIN")) return { allowed: true, view: "finance_limited" };
+
+  return { allowed: false, reason: "NO_ROLE" };
+}
+
+/**
+ * Sensitive customer fields must not be returned to support by default.
+ * This is a projection helper; callers should still apply case-based access
+ * controls and audit logging before revealing any additional personal data.
+ */
+export function projectSupportOrder<T extends {
+  id: string;
+  publicCode: string;
+  status: string;
+  createdAt: Date | string;
+  customerNote?: string | null;
+}>(order: T) {
+  return {
+    id: order.id,
+    publicCode: order.publicCode,
+    status: order.status,
+    createdAt: order.createdAt,
+    customerNote: order.customerNote ?? null,
+  };
+}
+
+export function requireMfaForPrivilegedRole(actor: AuthenticatedActor): boolean {
+  const privileged = actor.roles.some((role) =>
+    role === "OPERATIONS_ADMIN" || role === "FINANCE_ADMIN"
+  );
+  return !privileged || actor.mfaVerified;
+}
