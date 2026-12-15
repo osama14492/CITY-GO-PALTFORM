@@ -277,6 +277,7 @@ model DeliveryTask {
   driverId   String?           @db.Uuid
   status     DeliveryTaskStatus @default(OFFERED)
   assignedAt DateTime?
+  acceptedAt DateTime?
   pickedAt   DateTime?
   deliveredAt DateTime?
   order      Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
