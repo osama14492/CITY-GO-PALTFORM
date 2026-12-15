@@ -60,7 +60,7 @@ export async function registerCustomer(
           displayName: name.value,
           status: "PENDING",
           customer: { create: {} },
-          roles: { create: { roleId: customerRole.id } },
+          roles: { create: { role: { connect: { id: customerRole.id } } } },
         },
         select: { id: true },
       });
