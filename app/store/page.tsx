@@ -175,23 +175,73 @@ export default function StorePage() {
           <button className="store-back" onClick={() => { setCatalog(null); setCart([]); }}>{t("← كل المتاجر", "← All stores")}</button>
           <div className="store-section-heading"><div><span className="store-kicker">{t("قائمة المتجر", "STORE CATALOG")}</span><h2>{catalog.merchant.displayName}</h2></div>
             <button className="store-cart-trigger" onClick={() => setShowCart(!showCart)}>{t("السلة", "Cart")} · {cart.reduce((sum, line) => sum + line.quantity, 0)}</button></div>
-          {catalogLoading ? <div className="store-empty">{t("جارٍ تحميل المنتجات...", "Loading products...")}</div> :
-            catalog.products.length === 0 ? <div className="store-empty">{t("لا توجد منتجات متاحة حالياً.", "No active products are available yet.")}</div> :
-            <div className="store-product-list">{catalog.categories.map((category) => {
-              const products = catalog.products.filter((product) => product.categoryId === category.id);
-              if (!products.length) return null;
-              return <div className="store-category" key={category.id}><h3>{ar ? category.nameAr : category.nameEn}</h3><div className="store-product-grid">
-                {products.map((product) => { const quantity = cart.find((line) => line.product.id === product.id)?.quantity ?? 0; return <article className="store-product-card" key={product.id}>
-                  <div className="store-product-symbol">✦</div><div className="store-product-info"><strong>{ar ? product.nameAr : product.nameEn}</strong>{product.description && <p>{product.description}</p>}<b>{money(product.priceMinor, product.currency, lang)}</b></div>
-                  <div className="store-quantity"><button aria-label={t("تقليل الكمية", "Decrease quantity")} onClick={() => changeQuantity(product, -1)} disabled={quantity === 0}>−</button><span>{quantity}</span><button aria-label={t("زيادة الكمية", "Increase quantity")} onClick={() => changeQuantity(product, 1)}>+</button></div>
-                </article>; })}
-              </div></div>;
-            })}
-            {catalog.products.some((product) => !product.categoryId) && <div className="store-category"><h3>{t("منتجات أخرى", "Other products")}</h3><div className="store-product-grid">
-              {catalog.products.filter((product) => !product.categoryId).map((product) => { const quantity = cart.find((line) => line.product.id === product.id)?.quantity ?? 0; return <article className="store-product-card" key={product.id}><div className="store-product-symbol">✦</div><div className="store-product-info"><strong>{ar ? product.nameAr : product.nameEn}</strong><b>{money(product.priceMinor, product.currency, lang)}</b></div><div className="store-quantity"><button onClick={() => changeQuantity(product, -1)} disabled={quantity === 0}>−</button><span>{quantity}</span><button onClick={() => changeQuantity(product, 1)}>+</button></div></article>; })}
-            </div></div>}
-          </div>
-          {cart.length > 0 && <div className="store-checkout-bar"><span>{t("الإجمالي التقديري", "Estimated subtotal")} <strong>{money(cartTotal, cartCurrency, lang)}</strong></span><button onClick={() => setShowCart(true)}>{t("مراجعة السلة", "Review cart")}</button></div>}
+          {catalogLoading ? (
+            <div className="store-empty">{t("جارٍ تحميل المنتجات...", "Loading products...")}</div>
+          ) : catalog.products.length === 0 ? (
+            <div className="store-empty">{t("لا توجد منتجات متاحة حالياً.", "No active products are available yet.")}</div>
+          ) : (
+            <div className="store-product-list">
+              {catalog.categories.map((category) => {
+                const products = catalog.products.filter((product) => product.categoryId === category.id);
+                if (products.length === 0) return null;
+                return (
+                  <div className="store-category" key={category.id}>
+                    <h3>{ar ? category.nameAr : category.nameEn}</h3>
+                    <div className="store-product-grid">
+                      {products.map((product) => {
+                        const quantity = cart.find((line) => line.product.id === product.id)?.quantity ?? 0;
+                        return (
+                          <article className="store-product-card" key={product.id}>
+                            <div className="store-product-symbol">✦</div>
+                            <div className="store-product-info">
+                              <strong>{ar ? product.nameAr : product.nameEn}</strong>
+                              {product.description && <p>{product.description}</p>}
+                              <b>{money(product.priceMinor, product.currency, lang)}</b>
+                            </div>
+                            <div className="store-quantity">
+                              <button aria-label={t("تقليل الكمية", "Decrease quantity")} onClick={() => changeQuantity(product, -1)} disabled={quantity === 0}>−</button>
+                              <span>{quantity}</span>
+                              <button aria-label={t("زيادة الكمية", "Increase quantity")} onClick={() => changeQuantity(product, 1)}>+</button>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+              {catalog.products.some((product) => !product.categoryId) && (
+                <div className="store-category">
+                  <h3>{t("منتجات أخرى", "Other products")}</h3>
+                  <div className="store-product-grid">
+                    {catalog.products.filter((product) => !product.categoryId).map((product) => {
+                      const quantity = cart.find((line) => line.product.id === product.id)?.quantity ?? 0;
+                      return (
+                        <article className="store-product-card" key={product.id}>
+                          <div className="store-product-symbol">✦</div>
+                          <div className="store-product-info">
+                            <strong>{ar ? product.nameAr : product.nameEn}</strong>
+                            <b>{money(product.priceMinor, product.currency, lang)}</b>
+                          </div>
+                          <div className="store-quantity">
+                            <button onClick={() => changeQuantity(product, -1)} disabled={quantity === 0}>−</button>
+                            <span>{quantity}</span>
+                            <button onClick={() => changeQuantity(product, 1)}>+</button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          {cart.length > 0 && (
+            <div className="store-checkout-bar">
+              <span>{t("الإجمالي التقديري", "Estimated subtotal")} <strong>{money(cartTotal, cartCurrency, lang)}</strong></span>
+              <button onClick={() => setShowCart(true)}>{t("مراجعة السلة", "Review cart")}</button>
+            </div>
+          )}
         </section>
       )}
 
