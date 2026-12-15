@@ -18,6 +18,7 @@ type Order = {
 };
 type Merchant = { id: string; displayName: string; permissions: string[]; orderCount: number };
 type AdminOverview = { metrics: { totalOrders: number; pendingOrders: number; activeMerchants: number; availableDrivers: number }; statusCounts: { status: string; count: number }[]; recentOrders: Order[] };
+type DispatchQueue = { orders: { id:string; publicCode:string; currency:string; totalMinor:string; createdAt:string; merchant:{displayName:string}; address:{area:string;city:string}|null; items:{productName:string;quantity:number}[] }[]; drivers:{id:string;displayName:string}[] };
 type Task = {
   id: string; status: string;
   order: {
@@ -87,6 +88,8 @@ export default function WorkspacePage() {
   const [merchantId, setMerchantId] = useState("");
   const [tasks, setTasks] = useState<Task[]>([]);
   const [adminOverview, setAdminOverview] = useState<AdminOverview | null>(null);
+  const [dispatchQueue, setDispatchQueue] = useState<DispatchQueue | null>(null);
+  const [selectedDriverIds, setSelectedDriverIds] = useState<Record<string,string>>({});
   const [driverStatus, setDriverStatus] = useState("OFFLINE");
   const [health, setHealth] = useState("checking");
 
@@ -124,8 +127,17 @@ export default function WorkspacePage() {
         setDriverStatus(profile.driver.status);
         setTasks(data.tasks);
       } else if (activeView === "admin" && activeUser.roles.includes("OPERATIONS_ADMIN")) {
-        const data = await request<AdminOverview>("/api/v1/admin/overview");
+        const [data, queue] = await Promise.all([
+          request<AdminOverview>("/api/v1/admin/overview"),
+          request<DispatchQueue>("/api/v1/admin/dispatch"),
+        ]);
         setAdminOverview(data);
+        setDispatchQueue(queue);
+        setSelectedDriverIds((current) => {
+          const next = { ...current };
+          for (const order of queue.orders) if (!next[order.id] && queue.drivers[0]) next[order.id] = queue.drivers[0].id;
+          return next;
+        });
       }
     } catch (err) {
       setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED"));
@@ -185,6 +197,16 @@ export default function WorkspacePage() {
     try {
       await request(`/api/v1/driver/tasks/${taskId}/${action}`, { method: "POST", body: "{}" });
       if (user) await loadData(user, "courier");
+    } catch (err) { setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED")); }
+    finally { setBusy(false); }
+  }
+  async function assignDriver(orderId: string) {
+    const driverProfileId = selectedDriverIds[orderId];
+    if (!driverProfileId) { setError("لا يوجد مندوب متاح لإسناد الطلب."); return; }
+    setBusy(true); setError("");
+    try {
+      await request(`/api/v1/admin/orders/${orderId}/assign-driver`, { method: "POST", body: JSON.stringify({ driverProfileId }) });
+      if (user) await loadData(user, "admin");
     } catch (err) { setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED")); }
     finally { setBusy(false); }
   }
@@ -251,7 +273,7 @@ export default function WorkspacePage() {
       {view === "courier" && canCourier && <section className="live-panel">
         <div className="live-panel-heading"><div><span className="live-eyebrow">COURIER WORKSPACE</span><h2>مهام التوصيل</h2></div><button onClick={() => user && void loadData(user, "courier")} disabled={busy}>تحديث ↻</button></div>
         <div className="live-availability"><span>حالة التوفر: <b>{driverStatus === "AVAILABLE" ? "متاح لاستلام المهام" : driverStatus}</b></span><button onClick={() => availability(driverStatus === "AVAILABLE" ? "OFFLINE" : "AVAILABLE")} disabled={busy}>{driverStatus === "AVAILABLE" ? "إيقاف التوفر" : "تفعيل التوفر"}</button></div>
-        {tasks.length === 0 ? <div className="live-empty">لا توجد مهام مسندة إليك حالياً.</div> : <div className="live-order-list">{tasks.map((task) => <article className="live-order" key={task.id}><div className="live-order-top"><b>{task.order.publicCode}</b><span>{statusLabel(task.status)}</span></div><p>المتجر: {task.order.merchant.displayName} · العميل: {task.order.customer.displayName}</p><p>العنوان: {task.order.address ? [task.order.address.addressLine, task.order.address.area, task.order.address.city].filter(Boolean).join("، ") : "غير محدد"}</p><div className="live-order-items">{task.order.items.map((item, i) => <span key={i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-order-bottom"><strong>{money(task.order.totalMinor, task.order.currency)}</strong><div className="live-order-actions">{task.status === "ASSIGNED" && <><button onClick={() => taskAction(task.id, "accept")} disabled={busy}>قبول المهمة</button><button className="danger" onClick={() => taskAction(task.id, "decline")} disabled={busy}>رفض المهمة</button></>}</div></div></article>)}</div>}
+        {tasks.length === 0 ? <div className="live-empty">لا توجد مهام مسندة إليك حالياً.</div> : <div className="live-order-list">{tasks.map((task) => <article className="live-order" key={task.id}><div className="live-order-top"><b>{task.order.publicCode}</b><span>{statusLabel(task.status)}</span></div><p>المتجر: {task.order.merchant.displayName} · العميل: {task.order.customer.displayName}</p><p>العنوان: {task.order.address ? [task.order.address.addressLine, task.order.address.area, task.order.address.city].filter(Boolean).join("، ") : "غير محدد"}</p><div className="live-order-items">{task.order.items.map((item, i) => <span key={i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-order-bottom"><strong>{money(task.order.totalMinor, task.order.currency)}</strong><div className="live-order-actions">{task.status === "ASSIGNED" && <><button onClick={() => taskAction(task.id, "accept")} disabled={busy}>قبول المهمة</button><button className="danger" onClick={() => taskAction(task.id, "decline")} disabled={busy}>رفض المهمة</button></>}{task.status === "ACCEPTED" && <button onClick={() => changeOrder(task.order.id, "PICKED_UP")} disabled={busy}>استلام الطلب من المتجر</button>}{task.status === "PICKED_UP" && <button onClick={() => changeOrder(task.order.id, "DELIVERED")} disabled={busy}>تأكيد التسليم للعميل</button>}</div></div></article>)}</div>}
       </section>}
 
       {view === "admin" && <section className="live-panel">
@@ -265,6 +287,8 @@ export default function WorkspacePage() {
               <article><small>متاجر نشطة</small><b>{adminOverview.metrics.activeMerchants}</b></article>
               <article><small>مندوبون متاحون</small><b>{adminOverview.metrics.availableDrivers}</b></article>
             </div>
+            <div className="live-panel-heading live-admin-subhead"><div><span className="live-eyebrow">LIVE DISPATCH</span><h2>إسناد طلبات التوصيل</h2></div><span className="live-dispatch-count">{dispatchQueue?.orders.length ?? 0} طلب جاهز</span></div>
+            {!dispatchQueue ? <div className="live-empty">تعذر تحميل قائمة الإسناد.</div> : dispatchQueue.orders.length === 0 ? <div className="live-empty">لا توجد طلبات توصيل جاهزة تنتظر مندوباً.</div> : <div className="live-order-list">{dispatchQueue.orders.map((order) => <article className="live-order live-dispatch-card" key={order.id}><div className="live-order-top"><b>{order.publicCode}</b><span>جاهز للإسناد</span></div><p>{order.merchant.displayName} · {[order.address?.area,order.address?.city].filter(Boolean).join("، ") || "العنوان غير محدد"}</p><div className="live-order-items">{order.items.map((item,i)=><span key={i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-dispatch-controls"><strong>{money(order.totalMinor,order.currency)}</strong><select aria-label={"اختيار مندوب للطلب "+order.publicCode} value={selectedDriverIds[order.id] ?? ""} onChange={(e)=>setSelectedDriverIds((current)=>({...current,[order.id]:e.target.value}))} disabled={busy||dispatchQueue.drivers.length===0}><option value="">اختر المندوب</option>{dispatchQueue.drivers.map(driver=><option key={driver.id} value={driver.id}>{driver.displayName}</option>)}</select><button onClick={()=>assignDriver(order.id)} disabled={busy||dispatchQueue.drivers.length===0||!selectedDriverIds[order.id]}>إسناد للمندوب</button></div>{dispatchQueue.drivers.length===0&&<small className="live-dispatch-hint">لا يوجد مندوب متاح حالياً. سيظهر هنا عند تفعيل حالة التوفر.</small>}</article>)}</div>}
             <div className="live-panel-heading live-admin-subhead"><div><span className="live-eyebrow">LATEST ACTIVITY</span><h2>أحدث الطلبات</h2></div></div>
             {adminOverview.recentOrders.length === 0 ? <div className="live-empty">لا توجد طلبات مسجلة بعد.</div> :
               <div className="live-order-list">{adminOverview.recentOrders.map((order) => <article className="live-order" key={order.id}>
