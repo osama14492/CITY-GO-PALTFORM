@@ -63,10 +63,14 @@ const rolePermissions: Record<AppRole, readonly Permission[]> = {
 
 export function hasPermission(actor: AuthenticatedActor, permission: Permission): boolean {
   if (!actor.userId || !Array.isArray(actor.roles)) return false;
-  const privilegedPermission = permission === "merchant:approve" ||
-    permission === "merchant:suspend" || permission === "user:suspend" ||
-    permission === "finance:read" || permission === "finance:write" ||
-    (actor.roles.includes("OPERATIONS_ADMIN") && permission !== "catalog:read");
+  const privilegedPermission =
+    ((actor.roles.includes("OPERATIONS_ADMIN") || actor.roles.includes("FINANCE_ADMIN")) &&
+      permission !== "catalog:read") ||
+    permission === "merchant:approve" ||
+    permission === "merchant:suspend" ||
+    permission === "user:suspend" ||
+    permission === "finance:read" ||
+    permission === "finance:write";
   if (privilegedPermission && !actor.mfaVerified) return false;
   return actor.roles.some((role) => rolePermissions[role]?.includes(permission) === true);
 }
