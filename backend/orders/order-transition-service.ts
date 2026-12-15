@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient, OrderStatus } from "@prisma/client";
 import type { AuthenticatedActor } from "../auth/authorization";
-import { hasPermission } from "../auth/authorization";
+import { hasMerchantPermission, hasPermission } from "../auth/authorization";
 import {
   authorizeOrderTransitionActor,
   validateOrderTransitionRequest,
@@ -56,7 +56,7 @@ export async function transitionOrder(
       const permission = authorization.transitionActor === "CUSTOMER"
         ? hasPermission(actor, "order:cancel:self")
         : authorization.transitionActor === "MERCHANT"
-          ? hasPermission(actor, "order:manage:merchant")
+          ? hasMerchantPermission(actor, current.merchantId, "orders:manage")
           : authorization.transitionActor === "DRIVER"
             ? hasPermission(actor, "order:manage:assigned")
             : hasPermission(actor, "order:manage:merchant");
