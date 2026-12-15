@@ -167,7 +167,7 @@ export default function StorePage() {
           {loading ? <div className="store-empty">{t("جارٍ تحميل المتاجر...", "Loading stores...")}</div> :
             filtered.length === 0 ? <div className="store-empty">{t("لا توجد متاجر نشطة ظاهرة حالياً. ستظهر المتاجر بعد اعتمادها وتفعيلها.", "No active stores are listed yet. Stores appear here once approved and activated.")}</div> :
             <div className="store-merchant-grid">{filtered.map((merchant) => <button key={merchant.id} className="store-merchant-card" onClick={() => openMerchant(merchant)}>
-              <span className="store-merchant-icon">⌂</span><strong>{merchant.displayName}</strong><small>{t("متجر معتمد على المنصة", "Active CITY GO store")}</small><span className="store-open">{t("افتح المتجر ←", "Open store →")}</span>
+              {merchant.logoUrl ? <img className="store-merchant-logo" src={merchant.logoUrl} alt="" /> : <span className="store-merchant-icon">⌂</span>}<strong>{merchant.displayName}</strong><small>{t("متجر معتمد على المنصة", "Active CITY GO store")}</small><span className="store-open">{t("افتح المتجر ←", "Open store →")}</span>
             </button>)}</div>}
         </section>
       ) : (
