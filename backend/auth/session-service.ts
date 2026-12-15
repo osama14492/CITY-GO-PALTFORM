@@ -12,7 +12,7 @@ export type IssuedSession = {
   accessToken: string;
   refreshToken: string;
   accessMaxAgeSeconds: 600;
-  refreshMaxAgeSeconds: 2592000;
+  refreshMaxAgeSeconds: number;
 };
 
 export type SessionFailure = {
