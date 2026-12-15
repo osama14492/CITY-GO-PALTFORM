@@ -82,6 +82,7 @@ model User {
   addresses    Address[]
   placedOrders Order[]      @relation("CustomerOrders")
   auditEvents  AuditLog[]   @relation("AuditActor")
+  refreshTokens RefreshToken[]
 }
 
 model Role {
@@ -289,4 +290,23 @@ model AuditLog {
   createdAt  DateTime @default(now())
   actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
   @@index([entityType, entityId, createdAt])
+}
+
+
+/// Opaque refresh-token records. Store only a cryptographic hash, never the
+/// bearer token itself. Rotation/revocation must occur transactionally.
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique
+  familyId   String    @db.Uuid
+  expiresAt  DateTime
+  consumedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([familyId, revokedAt])
+  @@index([expiresAt])
 }
