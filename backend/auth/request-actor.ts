@@ -1,4 +1,4 @@
-import { APP_ROLES, type AppRole, type AuthenticatedActor } from "./authorization";
+import { APP_ROLES, permissionsForMerchantRole, type AppRole, type AuthenticatedActor } from "./authorization";
 import { verifyAccessToken } from "./access-token";
 
 const ACCESS_COOKIE_NAME = "citygo_access";
@@ -22,7 +22,8 @@ export interface RequestActorDatabase {
       id: string;
       status: string;
       roles: Array<{ role: { code: string } }>;
-      merchantMemberships: Array<{ merchantId: string; merchant: { status: string } }>;
+      merchantMemberships: Array<{ merchantId: string; memberRole: string; merchant: { status: string } }>;
+      assignedSupportCases: Array<{ orderId: string }>;
       driver: { id: string; status: string } | null;
     } | null>;
   };
@@ -51,7 +52,11 @@ export async function resolveRequestActor(
         status: true,
         roles: { select: { role: { select: { code: true } } } },
         merchantMemberships: {
-          select: { merchantId: true, merchant: { select: { status: true } } },
+          select: { merchantId: true, memberRole: true, merchant: { select: { status: true } } },
+        },
+        assignedSupportCases: {
+          where: { status: { in: ["OPEN", "IN_PROGRESS"] } },
+          select: { orderId: true },
         },
         driver: { select: { id: true, status: true } },
       },
@@ -63,9 +68,13 @@ export async function resolveRequestActor(
     if (roleCodes.length === 0 || roleCodes.some((code) => !allowedRoles.has(code))) return null;
 
     const roles = [...new Set(roleCodes)] as AppRole[];
-    const merchantIds = user.merchantMemberships
-      .filter((membership) => membership.merchant.status === "ACTIVE")
-      .map((membership) => membership.merchantId);
+    const activeMemberships = user.merchantMemberships
+      .filter((membership) => membership.merchant.status === "ACTIVE");
+    const merchantIds = activeMemberships.map((membership) => membership.merchantId);
+    const merchantPermissions = Object.fromEntries(activeMemberships.map((membership) => [
+      membership.merchantId,
+      permissionsForMerchantRole(membership.memberRole),
+    ]));
     const driverProfileId = user.driver && user.driver.status !== "SUSPENDED"
       ? user.driver.id
       : undefined;
@@ -74,6 +83,8 @@ export async function resolveRequestActor(
       userId: user.id,
       roles,
       merchantIds: [...new Set(merchantIds)],
+      merchantPermissions,
+      supportCaseOrderIds: [...new Set(user.assignedSupportCases.map((item) => item.orderId))],
       ...(driverProfileId ? { driverProfileId } : {}),
       // MFA must be verified by a dedicated server-side challenge flow.
       mfaVerified: false,
