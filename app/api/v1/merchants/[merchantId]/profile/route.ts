@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../../../../lib/db/prisma";
 import { resolveRequestActor, readUniqueCookie } from "../../../../../../backend/auth/request-actor";
 import { verifyCsrfToken } from "../../../../../../backend/auth/cookie-security";
@@ -72,9 +73,9 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ m
       const updated = await tx.merchant.update({
         where: { id: merchantId },
         data: { legalName, displayName, phone: phone || null,
-          ...(Object.prototype.hasOwnProperty.call(input, "logoUrl") ? { logoUrl: input.logoUrl || null } : {}),
-          ...(Object.prototype.hasOwnProperty.call(input, "coverUrl") ? { coverUrl: input.coverUrl || null } : {}),
-          ...(Object.prototype.hasOwnProperty.call(input, "openingHours") ? { openingHours: input.openingHours } : {}),
+          ...(Object.prototype.hasOwnProperty.call(input, "logoUrl") ? { logoUrl: input.logoUrl as string | null } : {}),
+          ...(Object.prototype.hasOwnProperty.call(input, "coverUrl") ? { coverUrl: input.coverUrl as string | null } : {}),
+          ...(Object.prototype.hasOwnProperty.call(input, "openingHours") ? { openingHours: input.openingHours === null ? Prisma.DbNull : input.openingHours as Prisma.InputJsonValue } : {}),
           ...(serviceAreaIds !== undefined ? { serviceAreas: { set: serviceAreaIds.map((id) => ({ id })) } } : {}) },
         select: { id: true, legalName: true, displayName: true, phone: true, status: true, slug: true, logoUrl: true, coverUrl: true, openingHours: true, serviceAreas: { select: { id: true, name: true, city: true, isActive: true } }, updatedAt: true },
       });
