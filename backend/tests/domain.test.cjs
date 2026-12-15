@@ -220,3 +220,58 @@ test("idempotency rejects malformed hashes and corrupt completed records", () =>
     responseStatus: null, responseBody: null,
   }, "c".repeat(64), now), { kind: "INVALID_RECORD" });
 });
+
+const pricing = loadTs("../orders/order-pricing.ts");
+
+test("order pricing uses active server catalog prices and integer minor units", () => {
+  const result = pricing.calculateAuthoritativeOrderPrice({
+    merchantId: "merchant-1",
+    currency: "EGP",
+    requestedLines: [{ productId: "p1", quantity: 2 }, { productId: "p2", quantity: 1 }],
+    catalogProducts: [
+      { id: "p1", merchantId: "merchant-1", name: "Burger", currency: "EGP", priceMinor: 12500n, status: "ACTIVE", available: true },
+      { id: "p2", merchantId: "merchant-1", name: "Water", currency: "EGP", priceMinor: 2000n, status: "ACTIVE", available: true },
+    ],
+    deliveryFeeMinor: 1500n,
+    discountMinor: 1000n,
+  });
+  assert.equal(result.valid, true);
+  assert.equal(result.subtotalMinor, 27000n);
+  assert.equal(result.totalMinor, 27500n);
+  assert.equal(result.items[0].lineTotalMinor, 25000n);
+});
+
+test("order pricing rejects unavailable, foreign and cross-currency products", () => {
+  const base = {
+    merchantId: "merchant-1", currency: "EGP",
+    requestedLines: [{ productId: "p1", quantity: 1 }],
+    deliveryFeeMinor: 0n, discountMinor: 0n,
+  };
+  const product = { id: "p1", merchantId: "merchant-1", name: "Meal", currency: "EGP", priceMinor: 100n, status: "ACTIVE", available: true };
+  assert.deepEqual(pricing.calculateAuthoritativeOrderPrice({ ...base, catalogProducts: [{ ...product, available: false }] }), {
+    valid: false, code: "PRODUCT_UNAVAILABLE",
+  });
+  assert.deepEqual(pricing.calculateAuthoritativeOrderPrice({ ...base, catalogProducts: [{ ...product, merchantId: "merchant-2" }] }), {
+    valid: false, code: "WRONG_MERCHANT",
+  });
+  assert.deepEqual(pricing.calculateAuthoritativeOrderPrice({ ...base, catalogProducts: [{ ...product, currency: "USD" }] }), {
+    valid: false, code: "CURRENCY_MISMATCH",
+  });
+});
+
+test("order pricing rejects duplicate lines, invalid discounts and invalid quantities", () => {
+  const product = { id: "p1", merchantId: "merchant-1", name: "Meal", currency: "EGP", priceMinor: 100n, status: "ACTIVE", available: true };
+  const base = {
+    merchantId: "merchant-1", currency: "EGP", catalogProducts: [product],
+    deliveryFeeMinor: 0n, discountMinor: 0n,
+  };
+  assert.deepEqual(pricing.calculateAuthoritativeOrderPrice({ ...base, requestedLines: [{ productId: "p1", quantity: 1 }, { productId: "p1", quantity: 1 }] }), {
+    valid: false, code: "DUPLICATE_PRODUCT",
+  });
+  assert.deepEqual(pricing.calculateAuthoritativeOrderPrice({ ...base, requestedLines: [{ productId: "p1", quantity: 100 }] }), {
+    valid: false, code: "INVALID_QUANTITY",
+  });
+  assert.deepEqual(pricing.calculateAuthoritativeOrderPrice({ ...base, requestedLines: [{ productId: "p1", quantity: 1 }], discountMinor: 101n }), {
+    valid: false, code: "DISCOUNT_EXCEEDS_TOTAL",
+  });
+});

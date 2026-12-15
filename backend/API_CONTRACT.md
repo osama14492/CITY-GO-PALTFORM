@@ -17,7 +17,7 @@ Money is integer minor units plus ISO-4217 currency; clients never calculate aut
 - GET /me/addresses; POST /me/addresses; PATCH /me/addresses/:id; DELETE /me/addresses/:id.
 
 ## Orders
-- POST /orders — requires an Idempotency-Key header (16–128 URL-safe characters), scoped to the authenticated actor. The server hashes a canonicalized request body and reserves the actor/key pair transactionally. Reusing the key with a different request hash returns a conflict; an in-flight request returns an in-progress response; a completed request replays its original status/body. Expired-key replacement, reservation, order creation, and completion must be atomic. Server validates merchant, product status, stock/availability, area, price and fees, then snapshots line items.
+- POST /orders — requires an Idempotency-Key header (16–128 URL-safe characters), scoped to the authenticated actor. The server hashes a canonicalized request body and reserves the actor/key pair transactionally. Reusing the key with a different request hash returns a conflict; an in-flight request returns an in-progress response; a completed request replays its original status/body. Expired-key replacement, reservation, order creation, and completion must be atomic. Server validates merchant, product status, stock/availability, area, price and fees using authoritative catalog records, then snapshots line items. V1 rejects mixed-currency carts.
 - GET /me/orders — customer's own orders only.
 - GET /orders/:orderId — customer, assigned merchant staff, assigned driver (limited view), or authorized operations staff.
 - POST /merchant/orders/:orderId/accept
