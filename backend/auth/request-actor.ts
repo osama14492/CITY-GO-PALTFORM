@@ -1,6 +1,7 @@
 import { APP_ROLES, permissionsForMerchantRole, type AppRole, type AuthenticatedActor } from "./authorization";
 import { verifyAccessToken } from "./access-token";
 import { verifyMfaProof } from "./mfa-proof";
+import type { PrismaClient } from "@prisma/client";
 
 const ACCESS_COOKIE_NAME = "citygo_access";
 const MFA_COOKIE_NAME = "citygo_mfa";
@@ -18,19 +19,7 @@ export function readUniqueCookie(cookieHeader: string | null, name: string): str
   }
 }
 
-export interface RequestActorDatabase {
-  user: {
-    findUnique(args: unknown): Promise<{
-      id: string;
-      status: string;
-      roles: Array<{ role: { code: string } }>;
-      merchantMemberships: Array<{ merchantId: string; memberRole: string; merchant: { status: string } }>;
-      assignedSupportCases: Array<{ orderId: string }>;
-      mfaCredential: { enabledAt: Date | null } | null;
-      driver: { id: string; status: string } | null;
-    } | null>;
-  };
-}
+type RequestActorDatabase = Pick<PrismaClient, "user">;
 
 /**
  * Resolves identity from a signed HttpOnly cookie, then reloads all roles and
