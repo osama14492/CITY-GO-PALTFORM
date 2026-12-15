@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 type Order = { id: string; publicCode: string; status: string; createdAt: string };
+type Message = { id: string; body: string; createdAt: string; author: { id: string; displayName: string; role: string } };
 type SupportCase = {
   id: string; orderId: string; status: string; subject: string;
   createdAt: string; updatedAt: string; resolvedAt: string | null;
@@ -58,6 +59,9 @@ export default function CustomerSupportPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [selectedCase, setSelectedCase] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [reply, setReply] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,6 +82,35 @@ export default function CustomerSupportPage() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  const loadMessages = useCallback(async (caseId: string) => {
+    if (!caseId) { setMessages([]); return; }
+    try {
+      const data = await api<{ messages: Message[] }>("/api/v1/support/cases/" + caseId + "/messages");
+      setMessages(data.messages);
+    } catch (err) {
+      setError(friendly(err instanceof Error ? err.message : "REQUEST_FAILED"));
+    }
+  }, []);
+
+  useEffect(() => { void loadMessages(selectedCase); }, [selectedCase, loadMessages]);
+
+  async function sendReply(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedCase || !reply.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api("/api/v1/support/cases/" + selectedCase + "/messages", {
+        method: "POST", body: JSON.stringify({ message: reply.trim() }),
+      });
+      setReply("");
+      setNotice("تم إرسال رسالتك إلى فريق الدعم.");
+      await loadMessages(selectedCase);
+      await load();
+    } catch (err) {
+      setError(friendly(err instanceof Error ? err.message : "REQUEST_FAILED"));
+    } finally { setBusy(false); }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -132,8 +165,19 @@ export default function CustomerSupportPage() {
               <div className="live-order-top"><b>{item.order.publicCode}</b><span>{caseStatus(item.status)}</span></div>
               <h3>{item.subject}</h3>
               <p>{item.order.merchant.displayName} · آخر تحديث {new Date(item.updatedAt).toLocaleString("ar-EG")}</p>
-              <small>رقم الطلب: {item.id}</small>
+              <small>رقم الحالة: {item.id}</small>
+              <button type="button" onClick={() => setSelectedCase(item.id)}>{selectedCase === item.id ? "المحادثة مفتوحة" : "عرض المحادثة وإرسال رسالة"}</button>
             </article>)}</div>}
+        {selectedCase && cases.some((item) => item.id === selectedCase) && <div className="live-order-list">
+          <h3>محادثة الدعم</h3>
+          {messages.length === 0 ? <div className="live-empty">لا توجد رسائل بعد.</div> : messages.map((message) => <article className="live-order" key={message.id}>
+            <div className="live-order-top"><b>{message.author.displayName} · {message.author.role === "SUPPORT" ? "فريق الدعم" : "أنت"}</b><time>{new Date(message.createdAt).toLocaleString("ar-EG")}</time></div><p>{message.body}</p>
+          </article>)}
+          {cases.find((item) => item.id === selectedCase)?.status !== "CLOSED" && cases.find((item) => item.id === selectedCase)?.status !== "RESOLVED" && <form className="live-product-form" onSubmit={sendReply}>
+            <label>إرسال رسالة لفريق الدعم<textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={3} maxLength={2000} required placeholder="اكتب رسالتك هنا..." /></label>
+            <div className="live-product-form-actions"><button type="submit" disabled={busy || !reply.trim()}>إرسال الرسالة</button></div>
+          </form>}
+        </div>}
       </section>
       <footer className="live-footer">CITY GO · CUSTOMER CARE <span>Hurghada, Red Sea, Egypt</span></footer>
     </main>
