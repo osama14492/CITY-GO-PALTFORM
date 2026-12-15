@@ -220,7 +220,7 @@ export default function WorkspacePage() {
           <label>كلمة المرور<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required maxLength={256} /></label>
           {error && <div className="live-error" role="alert">{error}</div>}
           <button className="live-primary" disabled={busy}>{busy ? "جارٍ تسجيل الدخول..." : "دخول آمن ←"}</button>
-          <div className="live-register-link"><a href="/register">إنشاء حساب عميل جديد</a><a href="/register">نسيت كلمة المرور؟ (قريباً)</a></div>
+          <div className="live-register-link"><a href="/register">إنشاء حساب عميل جديد</a><a href="/forgot-password">نسيت كلمة المرور؟</a></div>
         </form>
       </section>
     </main>
