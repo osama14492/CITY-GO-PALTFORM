@@ -62,6 +62,7 @@ export async function resolveRequestActor(
           where: { status: { in: ["OPEN", "IN_PROGRESS"] } },
           select: { orderId: true },
         },
+        mfaCredential: { select: { enabledAt: true } },
         driver: { select: { id: true, status: true } },
       },
     });
@@ -90,8 +91,8 @@ export async function resolveRequestActor(
       merchantPermissions,
       supportCaseOrderIds: [...new Set(user.assignedSupportCases.map((item) => item.orderId))],
       ...(driverProfileId ? { driverProfileId } : {}),
-      // MFA must be verified by a dedicated server-side challenge flow.
-      mfaVerified: false,
+      // Accept only a short-lived server-signed proof while the database credential remains enabled.
+      mfaVerified: Boolean(user.mfaCredential?.enabledAt && verifyMfaProof(rawMfaProof, user.id, secret, now)),
     };
   } catch {
     // Authentication fails closed if identity or authorization data is unavailable.
