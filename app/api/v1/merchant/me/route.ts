@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const merchants = await prisma.merchant.findMany({
-      where: { id: { in: actor.merchantIds }, status: "ACTIVE" },
+      where: { id: { in: [...actor.merchantIds] }, status: "ACTIVE" },
       select: {
         id: true, displayName: true, slug: true, status: true,
         members: { where: { userId: actor.userId }, select: { memberRole: true } },
