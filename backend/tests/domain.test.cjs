@@ -37,7 +37,7 @@ const inputs = loadTs("../auth/auth-input.ts");
 const sessions = loadTs("../auth/session-policy.ts");
 const tokenCrypto = loadTs("../auth/refresh-token-crypto.ts", { "./session-policy": sessions });
 const idempotency = loadTs("../orders/idempotency-policy.ts");
-const profileInputs = loadTs("../profile/profile-input.ts");
+const profileInputs = loadTs("../profile/profile-input.ts", { "../auth/auth-input": inputs });
 
 const targetOrder = {
   id: "order-1",
