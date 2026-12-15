@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
           : { in: [...ACTIVE_TASK_STATUSES] },
       },
       select: {
-        id: true, status: true, assignedAt: true, pickedAt: true, deliveredAt: true,
+        id: true, status: true, assignedAt: true, acceptedAt: true, pickedAt: true, deliveredAt: true,
         order: {
           select: {
             id: true, publicCode: true, status: true, fulfillmentType: true,
