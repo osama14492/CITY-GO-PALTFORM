@@ -28,7 +28,7 @@ const tokens = loadTs("../auth/access-token.ts");
 const authz = loadTs("../auth/authorization.ts");
 const requestActor = loadTs("../auth/request-actor.ts", {
   "./authorization": authz,
-  "./access-token": tokens,
+  "./access-token": tokens,\n  "./mfa-proof": loadTs("../auth/mfa-proof.ts"),
 });
 const secret = "test-only-secret-with-at-least-32-bytes";
 const now = new Date("2026-12-15T12:00:00.000Z");
@@ -97,7 +97,7 @@ test("request actor fails closed for suspended users, unknown roles and database
   const dbWith = (user) => ({ user: { findUnique: async () => user } });
   const base = {
     id: "user-1", status: "ACTIVE", roles: [{ role: { code: "CUSTOMER" } }],
-    merchantMemberships: [], assignedSupportCases: [], driver: null,
+    merchantMemberships: [], assignedSupportCases: [], mfaCredential: null, driver: null,
   };
   assert.equal(await requestActor.resolveRequestActor(request, dbWith({ ...base, status: "SUSPENDED" }), secret, now), null);
   assert.equal(await requestActor.resolveRequestActor(request, dbWith({
@@ -113,7 +113,7 @@ test("request actor never trusts token claims for roles, tenant IDs or MFA", asy
   const token = tokens.createAccessToken("user-1", secret, { now });
   const database = { user: { findUnique: async () => ({
     id: "user-1", status: "ACTIVE", roles: [{ role: { code: "OPERATIONS_ADMIN" } }],
-    merchantMemberships: [], assignedSupportCases: [], driver: null,
+    merchantMemberships: [], assignedSupportCases: [], mfaCredential: null, driver: null,
   }) } };
   const actor = await requestActor.resolveRequestActor({
     headers: { get: () => "citygo_access=" + token },
