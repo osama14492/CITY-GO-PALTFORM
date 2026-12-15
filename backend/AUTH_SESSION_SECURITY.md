@@ -7,7 +7,7 @@ Status: design and persistence schema only. No login endpoint is enabled.
 - Authenticate credentials only on the server over HTTPS.
 - Store password hashes produced by a maintained password-hashing algorithm (Argon2id preferred); never store plaintext passwords.
 - Issue short-lived access tokens (target 5–10 minutes) and opaque, cryptographically random refresh tokens.
-- Store only a one-way cryptographic hash of each refresh token in `RefreshToken.tokenHash`.
+- Generate opaque refresh tokens from 32 cryptographically secure random bytes; store only their SHA-256 hash in `RefreshToken.tokenHash`. The raw token is returned once to the cookie layer and is never persisted.
 - Keep refresh tokens in Secure, HttpOnly, SameSite cookies for browser clients. Do not put tokens in localStorage, URLs, logs, analytics, or error messages.
 - Refresh-token rotation must be one database transaction: verify the presented token hash, confirm it is unexpired and unconsumed and its family is not revoked, mark it consumed, and insert the replacement hash in the same family.
 - If a consumed refresh token is presented again, revoke every token in that family and require a fresh login. This is replay detection.
