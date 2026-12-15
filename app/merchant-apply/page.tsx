@@ -58,6 +58,7 @@ export default function MerchantApplyPage() {
         <button disabled={busy} style={{ border: 0, borderRadius: 12, padding: 15, background: "#19bdaa", color: "#102e36", fontWeight: 800, cursor: "pointer" }}>{busy ? "جارٍ إرسال الطلب..." : "إرسال طلب الانضمام"}</button>
       </form>
       <p style={{ color: "#718086", fontSize: 12, lineHeight: 1.7, marginTop: 20 }}>يتطلب التقديم حساباً نشطاً وبريداً إلكترونياً مؤكداً. بياناتك تستخدم لمراجعة طلب الانضمام فقط.</p>
+      <p style={{ marginTop: 16 }}><a href="/merchant-apply/status" style={{ color: "#147f78", fontWeight: 700 }}>متابعة حالة طلب انضمام سابق</a></p>
     </section>
   </main>;
 }
