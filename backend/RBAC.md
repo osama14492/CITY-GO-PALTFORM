@@ -20,7 +20,12 @@ Authorization is deny-by-default. A role is not sufficient by itself: tenant own
 - Derive actor identity from a verified server-side session/token, never from request-body user IDs.
 - Scope merchant queries by the authenticated user's active MerchantMember records.
 - Scope driver tasks to the authenticated DriverProfile assignment.
-- Support access is read-only and must mask phone, address and other personal data unless a documented case requires access.
+- Support access is read-only, must be limited to order IDs in an active case assignment, and must mask phone, address and other personal data unless a documented case requires access. Until the support-case assignment model is implemented, support order access is denied by default.
 - Operations and finance privileges are separate. No single role can silently create and approve its own financial adjustment.
 - Every privileged read or mutation is audited; secrets, passwords, tokens and full payment data are never logged.
 - Admin accounts require MFA before production access.
+
+
+## Support case boundary
+
+The authorization helper now requires an explicit `supportCaseOrderIds` scope for support order reads. The request actor does not populate this scope yet because the support-case assignment persistence and workflow are not implemented. This intentionally means support users cannot read arbitrary orders until case assignment, expiry/revocation, and audit controls are delivered.
