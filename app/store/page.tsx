@@ -1,0 +1,265 @@
+"use client";
+
+import "./store.css";
+
+import { useEffect, useMemo, useState } from "react";
+
+type Merchant = { id: string; displayName: string; slug: string };
+type Category = { id: string; nameAr: string; nameEn: string; sortOrder: number };
+type Product = {
+  id: string; categoryId: string | null; nameAr: string; nameEn: string;
+  description: string | null; priceMinor: string; currency: string;
+};
+type CartLine = { product: Product; quantity: number };
+type Catalog = { merchant: Merchant; categories: Category[]; products: Product[] };
+type ApiError = { error?: string };
+
+function money(minor: string, currency: string, lang: "ar" | "en") {
+  const amount = Number(minor) / 100;
+  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", {
+    style: "currency", currency, maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+function csrfCookie() {
+  if (typeof document === "undefined") return "";
+  const item = document.cookie.split("; ").find((part) => part.startsWith("citygo_csrf="));
+  return item ? decodeURIComponent(item.slice("citygo_csrf=".length)) : "";
+}
+
+export default function StorePage() {
+  const [lang, setLang] = useState<"ar" | "en">("ar");
+  const [merchants, setMerchants] = useState<Merchant[]>([]);
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [orderCode, setOrderCode] = useState("");
+  const [showCart, setShowCart] = useState(false);
+  const ar = lang === "ar";
+  const t = (a: string, e: string) => ar ? a : e;
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/v1/merchants?page=1&pageSize=50", { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok) throw new Error((body as ApiError).error || "CATALOG_UNAVAILABLE");
+        return body as { data: Merchant[] };
+      })
+      .then((body) => { if (alive) setMerchants(body.data); })
+      .catch(() => { if (alive) setNotice(t("تعذر تحميل المتاجر حالياً. حاول مرة أخرى لاحقاً.", "Stores are temporarily unavailable. Please try again later.")); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, []);
+
+  const filtered = useMemo(() => merchants.filter((merchant) =>
+    merchant.displayName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
+  ), [merchants, query]);
+
+  const cartTotal = useMemo(() => cart.reduce(
+    (sum, line) => sum + BigInt(line.product.priceMinor) * BigInt(line.quantity), BigInt(0)
+  ).toString(), [cart]);
+  const cartCurrency = cart[0]?.product.currency ?? "EGP";
+  const mixedCurrency = cart.some((line) => line.product.currency !== cartCurrency);
+
+  async function openMerchant(merchant: Merchant) {
+    setCatalogLoading(true);
+    setNotice("");
+    setCart([]);
+    setOrderCode("");
+    try {
+      const response = await fetch(`/api/v1/merchants/${merchant.id}/catalog`, { cache: "no-store" });
+      const body = await response.json();
+      if (!response.ok) throw new Error((body as ApiError).error || "CATALOG_UNAVAILABLE");
+      setCatalog(body as Catalog);
+      setShowCart(false);
+    } catch {
+      setNotice(t("تعذر تحميل قائمة المتجر.", "Could not load this store's catalog."));
+    } finally { setCatalogLoading(false); }
+  }
+
+  function changeQuantity(product: Product, delta: number) {
+    setCart((current) => {
+      const existing = current.find((line) => line.product.id === product.id);
+      if (!existing && delta > 0) return [...current, { product, quantity: 1 }];
+      return current.flatMap((line) => {
+        if (line.product.id !== product.id) return [line];
+        const quantity = line.quantity + delta;
+        return quantity > 0 ? [{ ...line, quantity }] : [];
+      });
+    });
+  }
+
+  async function checkout() {
+    if (!catalog || cart.length === 0 || mixedCurrency) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/v1/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-csrf-token": csrfCookie(),
+          "Idempotency-Key": crypto.randomUUID().replace(/-/g, ""),
+        },
+        body: JSON.stringify({
+          merchantId: catalog.merchant.id,
+          fulfillmentType: "PICKUP",
+          items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+        }),
+      });
+      const body = await response.json();
+      if (response.status === 401) {
+        setNotice(t("سجّل الدخول أولاً لإتمام الطلب. بعد تسجيل الدخول ارجع إلى المتجر.", "Please sign in to place the order, then return to the store."));
+        return;
+      }
+      if (!response.ok) {
+        const code = (body as ApiError).error || "ORDER_FAILED";
+        const messages: Record<string, string> = {
+          AUTH_NOT_CONFIGURED: t("إعداد تسجيل الدخول غير مكتمل بعد.", "Authentication setup is not complete yet."),
+          CSRF_VALIDATION_FAILED: t("انتهت صلاحية الجلسة. حدّث الصفحة وسجّل الدخول مجدداً.", "Your session expired. Refresh and sign in again."),
+          CUSTOMER_NOT_ACTIVE: t("حساب العميل لم يتم تفعيله بعد.", "Your customer account is not active yet."),
+          MERCHANT_UNAVAILABLE: t("المتجر لم يعد متاحاً لاستقبال الطلبات.", "This store is no longer accepting orders."),
+          PRODUCT_NOT_FOUND_OR_WRONG_MERCHANT: t("أحد المنتجات لم يعد متاحاً. حدّث القائمة.", "A product is no longer available. Refresh the catalog."),
+          DELIVERY_POLICY_NOT_CONFIGURED: t("سياسة التوصيل لم تُفعّل بعد.", "Delivery policy is not enabled yet."),
+          NOT_AUTHORIZED: t("هذا الحساب غير مفعّل كحساب عميل.", "This account is not enabled as a customer."),
+        };
+        throw new Error(messages[code] || t("لم يتم إنشاء الطلب. (" + code + ")", "Order could not be created. (" + code + ")"));
+      }
+      setOrderCode(body.publicCode);
+      setCart([]);
+      setShowCart(false);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : t("حدث خطأ غير متوقع.", "Something went wrong."));
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <main className="storefront" dir={ar ? "rtl" : "ltr"}>
+      <header className="store-header">
+        <a href="/" className="store-brand"><img src="/city-go-logo.png" alt="CITY GO" /><span>CITY GO<small>YOUR CITY. ONE APP.</small></span></a>
+        <div className="store-header-actions">
+          <button className="store-lang" onClick={() => setLang(ar ? "en" : "ar")}>{ar ? "English" : "العربية"}</button>
+          <a className="store-login" href="/workspace">{t("تسجيل الدخول", "Sign in")}</a>
+          <button className="store-cart-trigger" onClick={() => setShowCart(!showCart)}>{t("السلة", "Cart")} · {cart.reduce((sum, line) => sum + line.quantity, 0)}</button>
+        </div>
+      </header>
+
+      <section className="store-hero">
+        <div><span className="store-kicker">HURGHADA · RED SEA</span>
+          <h1>{t("كل احتياجات مدينتك،", "Your city essentials,")}<br /><em>{t("في مكان واحد.", "all in one place.")}</em></h1>
+          <p>{t("اكتشف المتاجر المتاحة، تصفح المنتجات، واجمع طلبك بسهولة.", "Discover available local stores, browse products, and build your order in one place.")}</p>
+        </div>
+        <div className="store-hero-mark"><span>CG</span><b>YOUR CITY.<br />ONE APP.</b></div>
+      </section>
+
+      {notice && <div className="store-notice" role="status">{notice}</div>}
+      {orderCode && <div className="store-success"><strong>{t("تم تسجيل طلب الاستلام بنجاح", "Pickup order placed successfully")}</strong><span>{t("رقم الطلب:", "Order number:")} {orderCode}</span><a href="/workspace">{t("متابعة طلباتي", "View my orders")}</a></div>}
+
+      {!catalog ? (
+        <section className="store-section">
+          <div className="store-section-heading"><div><span className="store-kicker">{t("اكتشف المدينة", "DISCOVER YOUR CITY")}</span><h2>{t("المتاجر المتاحة", "Available stores")}</h2></div>
+            <input className="store-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("ابحث عن متجر...", "Search stores...")} /></div>
+          {loading ? <div className="store-empty">{t("جارٍ تحميل المتاجر...", "Loading stores...")}</div> :
+            filtered.length === 0 ? <div className="store-empty">{t("لا توجد متاجر نشطة ظاهرة حالياً. ستظهر المتاجر بعد اعتمادها وتفعيلها.", "No active stores are listed yet. Stores appear here once approved and activated.")}</div> :
+            <div className="store-merchant-grid">{filtered.map((merchant) => <button key={merchant.id} className="store-merchant-card" onClick={() => openMerchant(merchant)}>
+              <span className="store-merchant-icon">⌂</span><strong>{merchant.displayName}</strong><small>{t("متجر معتمد على المنصة", "Active CITY GO store")}</small><span className="store-open">{t("افتح المتجر ←", "Open store →")}</span>
+            </button>)}</div>}
+        </section>
+      ) : (
+        <section className="store-section">
+          <button className="store-back" onClick={() => { setCatalog(null); setCart([]); }}>{t("← كل المتاجر", "← All stores")}</button>
+          <div className="store-section-heading"><div><span className="store-kicker">{t("قائمة المتجر", "STORE CATALOG")}</span><h2>{catalog.merchant.displayName}</h2></div>
+            <button className="store-cart-trigger" onClick={() => setShowCart(!showCart)}>{t("السلة", "Cart")} · {cart.reduce((sum, line) => sum + line.quantity, 0)}</button></div>
+          {catalogLoading ? (
+            <div className="store-empty">{t("جارٍ تحميل المنتجات...", "Loading products...")}</div>
+          ) : catalog.products.length === 0 ? (
+            <div className="store-empty">{t("لا توجد منتجات متاحة حالياً.", "No active products are available yet.")}</div>
+          ) : (
+            <div className="store-product-list">
+              {catalog.categories.map((category) => {
+                const products = catalog.products.filter((product) => product.categoryId === category.id);
+                if (products.length === 0) return null;
+                return (
+                  <div className="store-category" key={category.id}>
+                    <h3>{ar ? category.nameAr : category.nameEn}</h3>
+                    <div className="store-product-grid">
+                      {products.map((product) => {
+                        const quantity = cart.find((line) => line.product.id === product.id)?.quantity ?? 0;
+                        return (
+                          <article className="store-product-card" key={product.id}>
+                            <div className="store-product-symbol">✦</div>
+                            <div className="store-product-info">
+                              <strong>{ar ? product.nameAr : product.nameEn}</strong>
+                              {product.description && <p>{product.description}</p>}
+                              <b>{money(product.priceMinor, product.currency, lang)}</b>
+                            </div>
+                            <div className="store-quantity">
+                              <button aria-label={t("تقليل الكمية", "Decrease quantity")} onClick={() => changeQuantity(product, -1)} disabled={quantity === 0}>−</button>
+                              <span>{quantity}</span>
+                              <button aria-label={t("زيادة الكمية", "Increase quantity")} onClick={() => changeQuantity(product, 1)}>+</button>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+              {catalog.products.some((product) => !product.categoryId) && (
+                <div className="store-category">
+                  <h3>{t("منتجات أخرى", "Other products")}</h3>
+                  <div className="store-product-grid">
+                    {catalog.products.filter((product) => !product.categoryId).map((product) => {
+                      const quantity = cart.find((line) => line.product.id === product.id)?.quantity ?? 0;
+                      return (
+                        <article className="store-product-card" key={product.id}>
+                          <div className="store-product-symbol">✦</div>
+                          <div className="store-product-info">
+                            <strong>{ar ? product.nameAr : product.nameEn}</strong>
+                            <b>{money(product.priceMinor, product.currency, lang)}</b>
+                          </div>
+                          <div className="store-quantity">
+                            <button onClick={() => changeQuantity(product, -1)} disabled={quantity === 0}>−</button>
+                            <span>{quantity}</span>
+                            <button onClick={() => changeQuantity(product, 1)}>+</button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          {cart.length > 0 && (
+            <div className="store-checkout-bar">
+              <span>{t("الإجمالي التقديري", "Estimated subtotal")} <strong>{money(cartTotal, cartCurrency, lang)}</strong></span>
+              <button onClick={() => setShowCart(true)}>{t("مراجعة السلة", "Review cart")}</button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {showCart && <div className="store-drawer-backdrop" onClick={() => setShowCart(false)}>
+        <aside className="store-drawer" onClick={(event) => event.stopPropagation()}>
+          <div className="store-drawer-heading"><h2>{t("سلة الطلب", "Your cart")}</h2><button onClick={() => setShowCart(false)}>×</button></div>
+          {cart.length === 0 ? <div className="store-empty">{t("السلة فارغة. أضف منتجات للبدء.", "Your cart is empty. Add products to get started.")}</div> :
+            <><div className="store-cart-lines">{cart.map((line) => <div className="store-cart-line" key={line.product.id}><div><strong>{ar ? line.product.nameAr : line.product.nameEn}</strong><small>{money(line.product.priceMinor, line.product.currency, lang)}</small></div><div className="store-quantity"><button onClick={() => changeQuantity(line.product, -1)}>−</button><span>{line.quantity}</span><button onClick={() => changeQuantity(line.product, 1)}>+</button></div></div>)}</div>
+              {mixedCurrency ? <p className="store-warning">{t("لا يمكن جمع عملات مختلفة في طلب واحد. أفرغ السلة وابدأ بمتجر بعملة واحدة.", "A single order cannot mix currencies. Clear the cart and use one currency.")}</p> :
+                <div className="store-cart-total"><span>{t("الإجمالي قبل أي رسوم", "Subtotal before any fees")}</span><strong>{money(cartTotal, cartCurrency, lang)}</strong></div>}
+              <div className="store-pickup-note">{t("الطلب المتاح حالياً: استلام من المتجر. التوصيل يُفعّل بعد اعتماد مناطق ورسوم التوصيل.", "Currently available: store pickup. Delivery will be enabled after service areas and delivery fees are approved.")}</div>
+              <button className="store-place-order" disabled={busy || mixedCurrency} onClick={checkout}>{busy ? t("جارٍ إرسال الطلب...", "Placing order...") : t("تأكيد طلب الاستلام", "Place pickup order")}</button>
+              <a className="store-login-hint" href="/workspace">{t("تحتاج إلى تسجيل الدخول قبل تأكيد الطلب", "Sign in is required before checkout")}</a>
+            </>}
+        </aside>
+      </div>}
+
+      <footer className="store-footer"><span>CITY GO · YOUR CITY. ONE APP.</span><a href="/">{t("العودة للرئيسية", "Back to home")}</a><small>{t("الأسعار والإتاحة تُحدد من بيانات المتجر المعتمدة.", "Prices and availability are provided by each active store.")}</small></footer>
+    </main>
+  );
+}
