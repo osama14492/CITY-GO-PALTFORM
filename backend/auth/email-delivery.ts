@@ -91,3 +91,18 @@ export async function sendSecurityEmail(input: {
     html: `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#102E36"><h1>${textCopy.heading}</h1><p>${textCopy.intro}</p><p><a href="${url.toString()}" style="background:#19BDAA;color:#102E36;padding:12px 20px;border-radius:8px;text-decoration:none">Continue to CITY GO</a></p><p>This link expires at ${expiry}.</p><p>If you did not request this, ignore this message.</p></body></html>`,
   });
 }
+
+
+/** Harmless SMTP check: no account, login token, or database write. */
+export async function sendBootstrapTestEmail(to: string): Promise<void> {
+  const config = readMailConfig();
+  if (!config) throw new Error("EMAIL_DELIVERY_NOT_CONFIGURED");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new Error("EMAIL_DESTINATION_INVALID");
+  await getTransport(config).sendMail({
+    from: config.from,
+    to,
+    subject: "CITY GO — اختبار إعداد البريد",
+    text: "تم إرسال هذه الرسالة للتأكد من إعداد البريد الإلكتروني في CITY GO. لم يتم إنشاء حساب أو تغيير أي بيانات.",
+    html: "<!doctype html><html><body style=\"font-family:Arial,sans-serif;color:#102E36\"><h1>CITY GO</h1><p>تم إرسال هذه الرسالة للتأكد من إعداد البريد الإلكتروني في CITY GO.</p><p>لم يتم إنشاء حساب أو تغيير أي بيانات.</p></body></html>",
+  });
+}

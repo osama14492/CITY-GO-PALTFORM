@@ -9,6 +9,41 @@ export default function AdminBootstrapPage() {
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
 
+  async function testEmail() {
+    if (busy || token.length < 32) return;
+    setBusy(true);
+    setMessage("");
+    setSuccess(false);
+    try {
+      const response = await fetch("/api/v1/auth/bootstrap/test-email", {
+        method: "POST",
+        headers: { "x-citygo-bootstrap-token": token },
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const code = typeof result.error === "string" ? result.error : "REQUEST_FAILED";
+        const messages: Record<string, string> = {
+          FORBIDDEN: "رمز التهيئة غير صحيح.",
+          AUTH_NOT_CONFIGURED: "إعدادات المصادقة غير مكتملة.",
+          BOOTSTRAP_NOT_CONFIGURED: "بريد المسؤول غير مضبوط في Railway.",
+          RATE_LIMITED: "تم تجاوز محاولات اختبار البريد. انتظر ساعة قبل المحاولة مجدداً.",
+          TEMPORARY_UNAVAILABLE: "الخدمة غير متاحة مؤقتاً.",
+          EMAIL_DELIVERY_FAILED: "فشل إرسال البريد. راجع إعدادات Gmail SMTP في Railway.",
+        };
+        throw new Error(messages[code] ?? "تعذر اختبار البريد. رمز الخطأ: " + code);
+      }
+      setSuccess(true);
+      setMessage("تم قبول إرسال رسالة الاختبار إلى بريد المسؤول. افحص الوارد والرسائل غير المرغوب فيها. لم يتم إنشاء حساب أو تغيير بيانات.");
+      setToken("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تعذر اختبار البريد.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || token.length < 32) return;
@@ -62,8 +97,11 @@ export default function AdminBootstrapPage() {
           <label htmlFor="bootstrap-token" style={{ display: "block", fontWeight: 700, fontSize: 13, margin: "20px 0 8px" }}>رمز التهيئة المؤقت</label>
           <input id="bootstrap-token" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} minLength={32} required
             placeholder="الصق الرمز هنا" style={{ width: "100%", padding: 14, border: "1px solid #dce7e3", borderRadius: 10, outlineColor: "#19bdaa", direction: "ltr" }} />
+          <button type="button" onClick={testEmail} disabled={busy || token.length < 32} style={{ width: "100%", marginTop: 16, border: "1px solid #19bdaa", borderRadius: 10, padding: 14, background: "#e8f8f5", color: "#102e36", fontWeight: 800 }}>
+            {busy ? "جارٍ اختبار البريد..." : "اختبار البريد أولاً (بدون إنشاء حساب)"}
+          </button>
           <button type="submit" disabled={busy || token.length < 32} style={{ width: "100%", marginTop: 16, border: 0, borderRadius: 10, padding: 14, background: busy || token.length < 32 ? "#a7b8b4" : "#102e36", color: "#fff", fontWeight: 800 }}>
-            {busy ? "جارٍ إنشاء الحساب..." : "إنشاء حساب المسؤول"}
+            {busy ? "جارٍ التنفيذ..." : "إنشاء حساب المسؤول"}
           </button>
         </form>
         {message && <p role="status" style={{ marginTop: 18, padding: 14, borderRadius: 10, lineHeight: 1.9, fontSize: 13, background: success ? "#e7f7f1" : "#fff4e5", color: success ? "#12634f" : "#86551b" }}>{message}</p>}
