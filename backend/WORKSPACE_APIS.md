@@ -19,3 +19,7 @@ These are read APIs. Driver availability changes, task acceptance, pickup and de
 - Pickup orders can be created when the merchant and products are active.
 - Delivery uses active service-area GeoJSON and requires exactly one matching area. The server fee is read from `CITYGO_DELIVERY_FEE_MINOR` (integer minor units); if unset/invalid, delivery fails closed. Configure this variable only after approving the launch delivery-fee policy.
 - Order, item snapshots, initial status history, audit event and idempotency replay response are committed in one Serializable transaction.
+
+## Customer order history
+
+- GET /api/v1/me/orders?page=1&pageSize=20&status=:status — returns only orders whose customerId matches the authenticated actor. Includes item price snapshots, status history, merchant and the customer's own delivery address. BigInt monetary values are decimal strings; page size is capped at 50.
