@@ -18,7 +18,7 @@
 
 ## Database setup
 
-The migration is included at `backend/prisma/migrations/20261215070000_auth_rate_limit/migration.sql`. It has **not** been applied to any database. Review and apply it only in a dedicated non-production database after the database service and backup/restore process have been approved.
+The additive SQL is included at `backend/prisma/migrations/20261215070000_auth_rate_limit/migration.sql`, with a PostgreSQL migration lock file. It has **not** been applied to any database. Important: the repository does not yet contain a complete baseline migration for the existing platform tables. This migration is therefore **not a standalone database setup** and must not be applied to a fresh database. First generate and review a full baseline migration for the complete Prisma schema, then sequence this additive migration after it. Apply migrations only in a dedicated non-production database after the database service and backup/restore process have been approved.
 
 Seed required role records after migrations with:
 
