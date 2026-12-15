@@ -132,8 +132,8 @@ export default function SupportDeskPage() {
               <div className="live-order-actions">
                 <button type="button" onClick={() => setSelected(item.id)}>{selected === item.id ? "مفتوحة" : "عرض المحادثة"}</button>
                 {!isAdmin && !item.assignedToId && <button type="button" disabled={busy} onClick={() => void action(item.id, { action: "claim" })}>استلام الحالة</button>}
-                {isAdmin && <select aria-label="تعيين موظف الدعم" value={item.assignedToId ?? ""} disabled={busy} onChange={(e) => void action(item.id, { action: "assign", assigneeId: e.target.value })}>
-                  <option value="">بدون مسؤول</option>{agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.displayName}</option>)}
+                {isAdmin && <select aria-label="تعيين موظف الدعم" value={item.assignedToId ?? ""} disabled={busy || item.status === "RESOLVED" || item.status === "CLOSED"} onChange={(e) => void action(item.id, { action: "assign", assigneeId: e.target.value })}>
+                  {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.displayName}</option>)}
                 </select>}
                 {item.assignedToId && <small>تم تعيينها</small>}
               </div>
@@ -153,9 +153,9 @@ export default function SupportDeskPage() {
           <div className="live-product-form-actions"><button type="submit" disabled={busy || !draft.trim()}>إرسال الرد</button></div>
         </form>}
         <div className="live-order-actions">
-          <button type="button" disabled={busy || (!isAdmin && !active.assignedToId)} onClick={() => void action(active.id, { action: "status", status: "IN_PROGRESS" })}>قيد المتابعة</button>
+          <button type="button" disabled={busy || active.status !== "OPEN" || (!isAdmin && !active.assignedToId)} onClick={() => void action(active.id, { action: "status", status: "IN_PROGRESS" })}>قيد المتابعة</button>
           <button type="button" disabled={busy || (!isAdmin && active.assignedToId !== undefined && active.assignedToId !== null)} onClick={() => void action(active.id, { action: "status", status: "RESOLVED" })}>تم الحل</button>
-          <button type="button" disabled={busy || !isAdmin} onClick={() => void action(active.id, { action: "status", status: "CLOSED" })}>إغلاق الحالة</button>
+          <button type="button" disabled={busy || !isAdmin || active.status !== "RESOLVED"} onClick={() => void action(active.id, { action: "status", status: "CLOSED" })}>إغلاق الحالة</button>
         </div>
       </section>}
       <footer className="live-footer">CITY GO · SUPPORT OPERATIONS <span>Hurghada, Red Sea, Egypt</span></footer>
