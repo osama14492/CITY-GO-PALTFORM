@@ -6,7 +6,7 @@ import {
   applyAuthRateLimits, authJson, getAuthHttpConfig, hasTrustedOrigin, trustedClientIp,
 } from "../../../../../backend/auth/http-boundary";
 import {
-  guestOrderLookupRateLimitScopes, normalizeGuestOrderCode, normalizeGuestOrderPhone, toGuestOrderTrackingDto,
+  guestOrderLookupRateLimitScopes, normalizeGuestOrderCode, normalizeGuestOrderPhone, parseGuestOrderLookupBody, toGuestOrderTrackingDto,
 } from "../../../../../backend/orders/guest-order-lookup-policy";
 
 export const runtime = "nodejs";
@@ -22,20 +22,13 @@ export async function POST(request: NextRequest) {
     return authJson({ error: "CSRF_VALIDATION_FAILED" }, 403);
   }
 
-  const length = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(length) && length > 4096) return authJson({ error: "INVALID_REQUEST" }, 413);
-
-  let body: unknown;
-  try { body = await request.json(); } catch { return authJson({ error: "INVALID_REQUEST" }, 400); }
-  if (!body || typeof body !== "object" || Array.isArray(body)) return authJson({ error: "INVALID_REQUEST" }, 400);
-  const input = body as Record<string, unknown>;
-  if (Object.keys(input).some((key) => key !== "publicCode" && key !== "phone") ||
-      typeof input.publicCode !== "string" || typeof input.phone !== "string") {
-    return authJson({ error: "INVALID_REQUEST" }, 400);
+  const parsedBody = await parseGuestOrderLookupBody(request.body, 4096);
+  if (!parsedBody.ok) {
+    return authJson({ error: "INVALID_REQUEST" }, parsedBody.reason === "TOO_LARGE" ? 413 : 400);
   }
 
-  const publicCode = normalizeGuestOrderCode(input.publicCode);
-  const phone = normalizeGuestOrderPhone(input.phone);
+  const publicCode = normalizeGuestOrderCode(parsedBody.value.publicCode);
+  const phone = normalizeGuestOrderPhone(parsedBody.value.phone);
   if (!publicCode || !phone) return authJson({ error: "ORDER_NOT_FOUND" }, 404);
 
   const ip = trustedClientIp(request);
