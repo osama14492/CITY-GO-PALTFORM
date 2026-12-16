@@ -14,6 +14,7 @@ const prisma = new PrismaClient();
 const { transitionOrder } = require("../orders/order-transition-service.ts");
 const { assignDeliveryDriver } = require("../orders/driver-assignment-service.ts");
 const { acceptDriverTask } = require("../orders/driver-task-acceptance-service.ts");
+const { changeDriverAvailability } = require("../orders/driver-availability-service.ts");
 
 test("PostgreSQL delivery lifecycle enforces merchant, operations and assigned-driver boundaries", async () => {
   const suffix = crypto.randomUUID();
@@ -73,6 +74,11 @@ test("PostgreSQL delivery lifecycle enforces merchant, operations and assigned-d
     if (!assigned.ok) throw new Error("dispatch failed: " + assigned.code);
     assert.equal(assigned.taskId, taskId);
 
+    const earlyPickup = await transitionOrder(prisma, {
+      userId: driverUserId, roles: ["DRIVER"], merchantIds: [], driverProfileId: driverId, mfaVerified: false,
+    }, { orderId, to: "PICKED_UP" });
+    assert.deepEqual(earlyPickup, { ok: false, code: "INVALID_TRANSITION" });
+
     const driverActor = { userId: driverUserId, roles: ["DRIVER"], merchantIds: [], driverProfileId: driverId, mfaVerified: false };
     const wrongDriver = await acceptDriverTask(prisma, { ...driverActor, driverProfileId: crypto.randomUUID() }, taskId);
     assert.deepEqual(wrongDriver, { ok: false, code: "INVALID_ASSIGNMENT" });
@@ -80,6 +86,12 @@ test("PostgreSQL delivery lifecycle enforces merchant, operations and assigned-d
     assert.equal(accepted.ok, true);
     if (!accepted.ok) throw new Error("accept failed: " + accepted.code);
     assert.equal(accepted.replayed, false);
+
+    const prematureDelivery = await transitionOrder(prisma, driverActor, { orderId, to: "DELIVERED" });
+    assert.deepEqual(prematureDelivery, { ok: false, code: "INVALID_TRANSITION" });
+    const goOfflineWhileBusy = await changeDriverAvailability(prisma, driverActor, "OFFLINE");
+    assert.deepEqual(goOfflineWhileBusy, { ok: false, code: "DRIVER_BUSY" });
+
     const replay = await acceptDriverTask(prisma, driverActor, taskId);
     assert.equal(replay.ok, true);
     if (!replay.ok) throw new Error("accept replay failed: " + replay.code);
@@ -89,6 +101,9 @@ test("PostgreSQL delivery lifecycle enforces merchant, operations and assigned-d
     assert.equal(picked.ok, true);
     const delivered = await transitionOrder(prisma, driverActor, { orderId, to: "DELIVERED" });
     assert.equal(delivered.ok, true);
+
+    const reopen = await transitionOrder(prisma, merchantActor, { orderId, to: "PREPARING" });
+    assert.deepEqual(reopen, { ok: false, code: "INVALID_TRANSITION" });
 
     const final = await prisma.order.findUnique({ where: { id: orderId }, include: { deliveryTask: true, history: { orderBy: { createdAt: "asc" } } } });
     assert.equal(final.status, "DELIVERED");
