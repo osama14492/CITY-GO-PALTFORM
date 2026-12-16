@@ -35,6 +35,7 @@ export default function TrackOrderPage() {
   const [order, setOrder] = useState<TrackingOrder | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const inFlight = useRef(false);
 
@@ -42,6 +43,7 @@ export default function TrackOrderPage() {
     if (inFlight.current) return;
     inFlight.current = true;
     if (!silent) { setBusy(true); setError(""); }
+    else setRefreshing(true);
     try {
       const response = await fetch("/api/v1/orders/guest-lookup", {
         method: "POST",
@@ -68,6 +70,7 @@ export default function TrackOrderPage() {
     } finally {
       inFlight.current = false;
       if (!silent) setBusy(false);
+      else setRefreshing(false);
     }
   }, [code, phone]);
 
@@ -111,7 +114,7 @@ export default function TrackOrderPage() {
       {order && (
         <section className="track-result" aria-live="polite">
           <div className="track-result-heading"><div><small>رقم الطلب</small><strong>{order.publicCode}</strong></div><span>{statusAr[order.status] || order.status}</span></div>
-          <button className="track-refresh" type="button" onClick={() => void lookupOrder(true)} disabled={busy}>تحديث الحالة الآن</button>
+          <button className="track-refresh" type="button" onClick={() => void lookupOrder(true)} disabled={busy || refreshing}>{refreshing ? "جارٍ تحديث الحالة..." : "تحديث الحالة الآن"}</button>
           <p>المتجر: <strong>{order.merchant.displayName}</strong></p>
           <p>نوع الاستلام: <strong>{order.fulfillmentType === "PICKUP" ? "استلام من المتجر" : "توصيل"}</strong></p>
           <p>الإجمالي: <strong>{new Intl.NumberFormat("ar-EG", { style: "currency", currency: order.currency, maximumFractionDigits: 2 }).format(Number(order.totalMinor) / 100)}</strong></p>
