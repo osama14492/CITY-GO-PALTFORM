@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 type Order = { id: string; publicCode: string; status: string; createdAt: string };
 type Message = { id: string; body: string; createdAt: string; author: { id: string; displayName: string; role: string } };
@@ -53,6 +53,7 @@ function friendly(code: string) {
 export default function CustomerSupportPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [cases, setCases] = useState<SupportCase[]>([]);
+  const [caseSearch, setCaseSearch] = useState("");
   const [orderId, setOrderId] = useState("");
   const [subject, setSubject] = useState("");
   const [loading, setLoading] = useState(true);
@@ -82,6 +83,15 @@ export default function CustomerSupportPage() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  const visibleCases = useMemo(() => {
+    const query = caseSearch.trim().toLocaleLowerCase();
+    if (!query) return cases;
+    return cases.filter((item) => [
+      item.order.publicCode, item.subject, item.order.merchant.displayName,
+      caseStatus(item.status), item.id,
+    ].join(" ").toLocaleLowerCase().includes(query));
+  }, [cases, caseSearch]);
 
   const loadMessages = useCallback(async (caseId: string) => {
     if (!caseId) { setMessages([]); return; }
@@ -158,10 +168,16 @@ export default function CustomerSupportPage() {
             </form>}
       </section>
       <section className="live-panel">
-        <div className="live-panel-heading"><div><span className="live-eyebrow">MY SUPPORT HISTORY</span><h2>طلبات الدعم السابقة</h2></div></div>
+        <div className="live-panel-heading"><div><span className="live-eyebrow">MY SUPPORT HISTORY</span><h2>طلبات الدعم السابقة</h2></div>
+          {cases.length > 0 && <span className="live-eyebrow">{visibleCases.length} / {cases.length}</span>}</div>
+        {cases.length > 0 && <div className="live-product-fields">
+          <label className="wide">البحث في طلبات الدعم<input type="search" value={caseSearch} onChange={(e) => setCaseSearch(e.target.value)} placeholder="رقم الطلب أو موضوع المشكلة أو المتجر أو الحالة" /></label>
+          {caseSearch && <button type="button" onClick={() => setCaseSearch("")}>مسح البحث</button>}
+        </div>}
         {loading ? <div className="live-empty">جاري تحميل طلبات الدعم...</div>
           : cases.length === 0 ? <div className="live-empty">لم تفتح أي طلب دعم حتى الآن.</div>
-          : <div className="live-order-list">{cases.map((item) => <article className="live-order" key={item.id}>
+          : visibleCases.length === 0 ? <div className="live-empty">لا توجد طلبات دعم تطابق البحث. جرّب كلمة أخرى أو امسح البحث.</div>
+          : <div className="live-order-list">{visibleCases.map((item) => <article className="live-order" key={item.id}>
               <div className="live-order-top"><b>{item.order.publicCode}</b><span>{caseStatus(item.status)}</span></div>
               <h3>{item.subject}</h3>
               <p>{item.order.merchant.displayName} · آخر تحديث {new Date(item.updatedAt).toLocaleString("ar-EG")}</p>
