@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const ts = require("typescript");
-const { PrismaClient } = require("@prisma/client");
+const { createPrismaClient } = require("../prisma/client.cjs");
 
 require.extensions[".ts"] = function(module, filename) {
   const fs = require("node:fs");
@@ -13,7 +13,7 @@ require.extensions[".ts"] = function(module, filename) {
   module._compile(output, filename);
 };
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 const { issueVerificationChallenge, consumeVerificationChallenge } =
   require("../auth/verification-service.ts");
 const { issuePasswordReset, consumePasswordReset } =
