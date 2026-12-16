@@ -7,6 +7,7 @@ export function canonicalizeOrderRequest(input: CreateOrderInput): string {
     fulfillmentType: input.fulfillmentType,
     addressId: input.fulfillmentType === "DELIVERY" ? input.addressId?.toLowerCase() ?? null : null,
     customerNote: input.customerNote?.trim() || null,
+    guestContact: input.guestContact ? { name: input.guestContact.name.trim(), phone: input.guestContact.phone.replace(/[\\s()-]/g, "") } : null,
     items: input.items.map((item) => ({ productId: item.productId.toLowerCase(), quantity: item.quantity })),
   };
   return JSON.stringify(normalized);
