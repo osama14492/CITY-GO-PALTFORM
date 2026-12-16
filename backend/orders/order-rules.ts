@@ -86,11 +86,17 @@ export interface CreateOrderLineInput {
   quantity: number;
 }
 
+export interface GuestContactInput {
+  name: string;
+  phone: string;
+}
+
 export interface CreateOrderInput {
   merchantId: string;
   fulfillmentType: "DELIVERY" | "PICKUP";
   addressId?: string;
   customerNote?: string;
+  guestContact?: GuestContactInput;
   items: CreateOrderLineInput[];
 }
 
@@ -115,6 +121,13 @@ export function validateCreateOrderInput(input: CreateOrderInput): OrderInputVal
 
   if (input.fulfillmentType === "DELIVERY" && (!input.addressId || !UUID_PATTERN.test(input.addressId))) {
     return { valid: false, code: "ADDRESS_REQUIRED", message: "A valid delivery address is required." };
+  }
+  if (input.guestContact) {
+    const name = input.guestContact.name?.trim() ?? "";
+    const phone = input.guestContact.phone?.replace(/[\\s()-]/g, "") ?? "";
+    if (input.fulfillmentType !== "PICKUP" || name.length < 2 || name.length > 100 || !/^\\+?20?1[0125][0-9]{8}$/.test(phone)) {
+      return { valid: false, code: "INVALID_GUEST_CONTACT", message: "Guest pickup requires a valid name and Egyptian mobile number." };
+    }
   }
 
   if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > 50) {
