@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const ts = require("typescript");
-const { PrismaClient } = require("@prisma/client");
+const { createPrismaClient } = require("../prisma/client.cjs");
 require.extensions[".ts"] = function(module, filename) {
   const fs = require("node:fs");
   const output = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
@@ -10,7 +10,7 @@ require.extensions[".ts"] = function(module, filename) {
   }).outputText;
   module._compile(output, filename);
 };
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 const { transitionOrder } = require("../orders/order-transition-service.ts");
 const { assignDeliveryDriver } = require("../orders/driver-assignment-service.ts");
 const { acceptDriverTask } = require("../orders/driver-task-acceptance-service.ts");
