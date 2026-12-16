@@ -104,7 +104,7 @@ export type OrderInputValidation =
   | { valid: true }
   | {
       valid: false;
-      code: "INVALID_MERCHANT" | "INVALID_FULFILLMENT" | "ADDRESS_REQUIRED" | "INVALID_ITEMS" | "INVALID_PRODUCT_ID" | "INVALID_QUANTITY" | "DUPLICATE_PRODUCT";
+      code: "INVALID_MERCHANT" | "INVALID_FULFILLMENT" | "ADDRESS_REQUIRED" | "INVALID_ITEMS" | "INVALID_PRODUCT_ID" | "INVALID_QUANTITY" | "DUPLICATE_PRODUCT" | "INVALID_GUEST_CONTACT";
       message: string;
     };
 
