@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import "./globals.css";\nimport LocaleDocumentSync from "./components/LocaleDocumentSync";
+import "./globals.css";
+import LocaleDocumentSync from "./components/LocaleDocumentSync";
 
 export const metadata: Metadata = {
   title: "CITY GO — YOUR CITY. ONE APP.",
