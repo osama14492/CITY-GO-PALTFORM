@@ -201,7 +201,7 @@ export default function StorePage() {
       </section>
 
       {notice && <div className="store-notice" role="status">{notice}</div>}
-      {orderCode && <div className="store-success"><strong>{t("تم تسجيل طلبك بنجاح", "Your order was placed successfully")}</strong><span>{t("رقم الطلب:", "Order number:")} {orderCode}</span>{orderTotal && <span>{t("الإجمالي المعتمد:", "Confirmed total:")} {orderTotal}</span>}<a href="/workspace">{t("متابعة طلباتي", "View my orders")}</a></div>}
+      {orderCode && <div className="store-success"><strong>{t("تم تسجيل طلبك بنجاح", "Your order was placed successfully")}</strong><span>{t("رقم الطلب:", "Order number:")} {orderCode}</span>{orderTotal && <span>{t("الإجمالي المعتمد:", "Confirmed total:")} {orderTotal}</span>}<a href={isAuthenticated ? "/workspace" : "/track"}>{isAuthenticated ? t("متابعة طلباتي", "View my orders") : t("تابع طلبك برقم الطلب والهاتف", "Track this order with your order number and phone")}</a></div>}
 
       {!catalog ? (
         <section className="store-section">
