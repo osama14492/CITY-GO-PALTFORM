@@ -46,7 +46,7 @@ export default function TrackOrderPage() {
   const inFlight = useRef(false);
 
   useEffect(() => { const sync = () => setLang(readCityGoLocale()); sync(); window.addEventListener("citygo:locale-change", sync); window.addEventListener("storage", sync); return () => { window.removeEventListener("citygo:locale-change", sync); window.removeEventListener("storage", sync); }; }, []);
-  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = ar ? "rtl" : "ltr"; }, [lang, ar]);
+  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = ar || lang === "ur" ? "rtl" : "ltr"; }, [lang, ar]);
 
   const lookupOrder = useCallback(async (silent = false) => {
     if (inFlight.current) return;
@@ -104,7 +104,7 @@ export default function TrackOrderPage() {
   }, [order, lookupOrder]);
 
   return (
-    <main className="track-page" dir={ar ? "rtl" : "ltr"}>
+    <main className="track-page" dir={ar || lang === "ur" ? "rtl" : "ltr"}>
       <header className="track-header">
         <a href="/store" className="track-brand"><img src="/city-go-logo.png" alt="CITY GO" /><span>CITY GO<small>YOUR CITY. ONE APP.</small></span></a>
         <div className="track-header-actions"><select aria-label="Language" value={lang} onChange={(event) => saveCityGoLocale(event.target.value as CityGoLocale)}>{CITY_GO_LOCALES.map((code) => <option key={code} value={code}>{code.toUpperCase()}</option>)}</select><a href="/store">{t("العودة إلى المتاجر", "Back to stores")}</a></div>
