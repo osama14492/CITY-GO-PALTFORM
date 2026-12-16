@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 function serverDeliveryFee(): bigint | null {
   const configured = process.env.CITYGO_DELIVERY_FEE_MINOR;
-  if (!configured || !/^\\d{1,15}$/.test(configured)) return null;
+  if (!configured || !/^\d{1,15}$/.test(configured)) return null;
   try { return BigInt(configured); } catch { return null; }
 }
 
@@ -64,8 +64,8 @@ export async function POST(request: NextRequest) {
       return authJson({ error: "GUEST_PICKUP_CONTACT_REQUIRED" }, 422);
     }
     const name = guest.name.trim();
-    const phone = guest.phone.replace(/[\\s()-]/g, "");
-    if (name.length < 2 || name.length > 100 || !/^\\+?20?1[0125][0-9]{8}$/.test(phone)) {
+    const phone = guest.phone.replace(/[\s()-]/g, "");
+    if (name.length < 2 || name.length > 100 || !/^\+?20?1[0125][0-9]{8}$/.test(phone)) {
       return authJson({ error: "INVALID_GUEST_CONTACT" }, 422);
     }
     const guestId = stableGuestId(config.accessSecret, ip, idempotencyKey);
