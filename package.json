@@ -33,7 +33,8 @@
     "tsx": "^4.20.6"
   },
   "overrides": {
-    "postcss": "8.5.23"
+    "postcss": "8.5.23",
+    "effect": "3.22.1"
   },
   "allowScripts": {
     "@prisma/client@7.10.1": true,
