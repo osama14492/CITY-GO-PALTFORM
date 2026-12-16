@@ -165,6 +165,18 @@ export function canDriverPickUpTask(taskStatus: string | null | undefined): bool
   return taskStatus === "ACCEPTED";
 }
 
+/** Keep delivery order and task states in lockstep; never permit early pickup or delivery. */
+export function canAdvanceDeliveryTask(input: {
+  fulfillmentType: string;
+  taskStatus: string | null | undefined;
+  targetOrderStatus: string;
+}): boolean {
+  if (input.targetOrderStatus !== "PICKED_UP" && input.targetOrderStatus !== "DELIVERED") return true;
+  if (input.fulfillmentType !== "DELIVERY") return false;
+  if (input.targetOrderStatus === "PICKED_UP") return input.taskStatus === "ACCEPTED";
+  return input.taskStatus === "PICKED_UP";
+}
+
 export type OrderTransitionRequestValidation =
   | { valid: true }
   | { valid: false; reason: "TRANSITION_NOT_ALLOWED" | "REASON_REQUIRED" | "REASON_TOO_LONG" };
