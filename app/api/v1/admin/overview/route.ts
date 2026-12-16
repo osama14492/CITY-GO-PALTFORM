@@ -40,11 +40,20 @@ export async function GET(request: NextRequest) {
             customer: { select: { displayName: true } },
           },
         }),
-        prisma.order.groupBy({ by: ["status"], _count: { _all: true } }),
+        prisma.order.groupBy({
+          by: ["status"],
+          orderBy: { status: "asc" },
+          _count: { _all: true },
+        }),
       ]);
 
     return authJson({
-      statusCounts: groupedStatuses.map((entry) => ({ status: entry.status, count: entry._count._all })),
+      statusCounts: groupedStatuses.map((entry) => ({
+        status: entry.status,
+        count: typeof entry._count === "object" && entry._count !== null
+          ? entry._count._all ?? 0
+          : 0,
+      })),
       metrics: {
         totalOrders,
         pendingOrders,
