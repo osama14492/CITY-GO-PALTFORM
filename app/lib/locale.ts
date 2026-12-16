@@ -7,5 +7,5 @@ export function readCityGoLocale(): CityGoLocale {
   return CITY_GO_LOCALES.includes(saved as CityGoLocale) ? saved as CityGoLocale : "ar";
 }
 export function saveCityGoLocale(locale: CityGoLocale): void {
-  if (typeof window !== "undefined") window.localStorage.setItem(CITY_GO_LOCALE_KEY, locale);
+  if (typeof window !== "undefined") {\n    window.localStorage.setItem(CITY_GO_LOCALE_KEY, locale);\n    window.dispatchEvent(new Event("citygo:locale-change"));\n  }
 }
