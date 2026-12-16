@@ -46,3 +46,9 @@
 
 
 .live-merchant-order-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 15px}.live-merchant-order-stats article{display:grid;gap:6px;padding:13px 15px;border:1px solid #e3ece8;border-radius:11px;background:#f7faf8}.live-merchant-order-stats small{font-size:10px;color:#718287;font-weight:800}.live-merchant-order-stats b{font:900 23px 'DM Sans';color:#102e36}@media(max-width:620px){.live-merchant-order-stats{grid-template-columns:1fr}.live-merchant-order-stats article{display:flex;align-items:center;justify-content:space-between;padding:10px 13px}.live-merchant-order-stats b{font-size:20px}}
+
+/* Support desk search toolbar */
+.live-support-search{min-width:260px;max-width:390px;width:34vw;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fbfcfa;color:var(--ink);font:500 11px 'Cairo','DM Sans',sans-serif;outline:none}
+.live-support-search:focus{border-color:#19bdaa;box-shadow:0 0 0 3px #19bdaa20}
+.live-support-count{font-size:10px;color:#718287;white-space:nowrap}
+@media(max-width:700px){.live-support-search{width:100%;max-width:none;min-width:0}.live-order-actions{flex-wrap:wrap}}

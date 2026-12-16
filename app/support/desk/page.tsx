@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 type SupportCase = {
   id: string; orderId: string; status: string; subject: string; createdAt: string; updatedAt: string;
@@ -43,6 +43,7 @@ export default function SupportDeskPage() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [filter, setFilter] = useState("ACTIVE");
+  const [search, setSearch] = useState("");
   const [selected, setSelected] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
@@ -99,6 +100,16 @@ export default function SupportDeskPage() {
     finally { setBusy(false); }
   }
 
+  const visibleCases = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    if (!query) return cases;
+    return cases.filter((item) => [
+      item.order.publicCode, item.subject, item.order.merchant.displayName,
+      item.createdBy.displayName, item.assignedTo?.displayName ?? "",
+      statusLabels[item.status] ?? item.status,
+    ].join(" ").toLocaleLowerCase().includes(query));
+  }, [cases, search]);
+
   const active = cases.find((item) => item.id === selected) ?? null;
 
   return (
@@ -116,6 +127,9 @@ export default function SupportDeskPage() {
       <section className="live-panel">
         <div className="live-panel-heading"><div><span className="live-eyebrow">SUPPORT QUEUE</span><h2>قائمة الحالات</h2></div>
           <div className="live-order-actions">
+            <input className="live-support-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث برقم الطلب أو الموضوع أو العميل أو المتجر أو الموظف" aria-label="البحث في حالات الدعم" />
+            <span className="live-support-count">{visibleCases.length} / {cases.length}</span>
+            {search && <button type="button" onClick={() => setSearch("")}>مسح البحث</button>}
             <select value={filter} onChange={(e) => setFilter(e.target.value)}>
               <option value="ACTIVE">النشطة</option><option value="OPEN">مفتوحة</option><option value="IN_PROGRESS">قيد المتابعة</option><option value="RESOLVED">تم الحل</option><option value="CLOSED">مغلقة</option><option value="ALL">الكل</option>
             </select>
@@ -124,7 +138,9 @@ export default function SupportDeskPage() {
         </div>
         {loading ? <div className="live-empty">جاري تحميل الحالات...</div> : cases.length === 0
           ? <div className="live-empty">لا توجد حالات في هذا التصنيف.</div>
-          : <div className="live-order-list">{cases.map((item) => <article className="live-order" key={item.id}>
+          : visibleCases.length === 0
+            ? <div className="live-empty">لا توجد حالات تطابق البحث. جرّب كلمة أخرى أو امسح البحث.</div>
+            : <div className="live-order-list">{visibleCases.map((item) => <article className="live-order" key={item.id}>
               <div className="live-order-top"><b>{item.order.publicCode}</b><span>{statusLabels[item.status] ?? item.status}</span></div>
               <h3>{item.subject}</h3>
               <p>{item.order.merchant.displayName} · العميل: {item.createdBy.displayName}</p>
