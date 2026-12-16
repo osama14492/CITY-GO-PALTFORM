@@ -16,6 +16,7 @@ require.extensions[".ts"] = function(module, filename) {
 const prisma = new PrismaClient();
 const { createOrder } = require("../orders/order-creation-service.ts");
 const { transitionOrder } = require("../orders/order-transition-service.ts");
+const { toGuestOrderTrackingDto } = require("../orders/guest-order-lookup-policy.ts");
 
 test("PostgreSQL guest pickup order persists contact, server pricing, history, and idempotent replay", async () => {
   const suffix = crypto.randomUUID();
@@ -146,6 +147,49 @@ test("PostgreSQL guest pickup order persists contact, server pricing, history, a
     });
     assert.equal(cancellationAudit.metadata.actorRole, "CUSTOMER");
     assert.equal(cancellationAudit.metadata.to, "CANCELLED");
+
+    const lookupRecord = await prisma.order.findFirst({
+      where: {
+        publicCode: first.body.publicCode,
+        guestPhone: "01012345678",
+        customer: { is: { isGuest: true } },
+      },
+      select: {
+        publicCode: true, status: true, fulfillmentType: true, currency: true,
+        totalMinor: true, createdAt: true, updatedAt: true,
+        merchant: { select: { displayName: true } },
+        items: { select: { productName: true, quantity: true } },
+        history: {
+          select: { fromStatus: true, toStatus: true, createdAt: true },
+          orderBy: { createdAt: "asc" },
+        },
+      },
+    });
+    assert.ok(lookupRecord, "guest order lookup must match both public code and phone");
+    const trackingDto = toGuestOrderTrackingDto(lookupRecord);
+    assert.equal(trackingDto.publicCode, first.body.publicCode);
+    assert.equal(trackingDto.status, "CANCELLED");
+    assert.equal(trackingDto.items[0].productName, "Integration Coffee");
+    assert.equal(trackingDto.items[0].quantity, 2);
+    assert.equal(trackingDto.history.length, 2);
+    assert.deepEqual(Object.keys(trackingDto).sort(), [
+      "createdAt", "currency", "fulfillmentType", "history", "items",
+      "merchant", "publicCode", "status", "totalMinor", "updatedAt",
+    ]);
+    assert.equal("guestPhone" in trackingDto, false);
+    assert.equal("guestName" in trackingDto, false);
+    assert.equal("address" in trackingDto, false);
+
+    const wrongPhoneLookup = await prisma.order.findFirst({
+      where: {
+        publicCode: first.body.publicCode,
+        guestPhone: "01000000000",
+        customer: { is: { isGuest: true } },
+      },
+      select: { id: true },
+    });
+    assert.equal(wrongPhoneLookup, null, "a wrong phone must not reveal the guest order");
+
   } finally {
     if (userId) {
       const orders = await prisma.order.findMany({ where: { customerId: userId }, select: { id: true } });
