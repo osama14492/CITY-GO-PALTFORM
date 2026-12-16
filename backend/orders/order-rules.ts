@@ -125,7 +125,7 @@ export function validateCreateOrderInput(input: CreateOrderInput): OrderInputVal
   if (input.guestContact) {
     const name = input.guestContact.name?.trim() ?? "";
     const phone = input.guestContact.phone?.replace(/[\s()-]/g, "") ?? "";
-    if (input.fulfillmentType !== "PICKUP" || name.length < 2 || name.length > 100 || !/^\+?20?1[0125][0-9]{8}$/.test(phone)) {
+    if (input.fulfillmentType !== "PICKUP" || name.length < 2 || name.length > 100 || !/^(?:0|\+20)1[0125][0-9]{8}$/.test(phone)) {
       return { valid: false, code: "INVALID_GUEST_CONTACT", message: "Guest pickup requires a valid name and Egyptian mobile number." };
     }
   }
