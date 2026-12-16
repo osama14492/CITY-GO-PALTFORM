@@ -143,6 +143,7 @@ export default function WorkspacePage() {
   const [adminOverview, setAdminOverview] = useState<AdminOverview | null>(null);
   const [dispatchQueue, setDispatchQueue] = useState<DispatchQueue | null>(null);
   const [selectedDriverIds, setSelectedDriverIds] = useState<Record<string,string>>({});
+  const [dispatchSearch, setDispatchSearch] = useState("");
   const [driverStatus, setDriverStatus] = useState("OFFLINE");
   const [health, setHealth] = useState("checking");
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
@@ -400,6 +401,15 @@ export default function WorkspacePage() {
       return searchable.includes(query);
     });
   }, [tasks, taskSearch, taskFilter]);
+  const visibleDispatchOrders = useMemo(() => {
+    const query = dispatchSearch.trim().toLocaleLowerCase();
+    const queueOrders = dispatchQueue?.orders ?? [];
+    if (!query) return queueOrders;
+    return queueOrders.filter((order) => [
+      order.publicCode, order.merchant.displayName, order.address?.area, order.address?.city,
+      ...order.items.map((item) => item.productName),
+    ].filter(Boolean).join(" ").toLocaleLowerCase().includes(query));
+  }, [dispatchQueue, dispatchSearch]);
   const waitingTasks = tasks.filter((task) => task.status === "ASSIGNED").length;
   const inProgressTasks = tasks.filter((task) => task.status === "ACCEPTED" || task.status === "PICKED_UP").length;
   const canMerchant = Boolean(user?.roles.some((r) => r === "MERCHANT_OWNER" || r === "MERCHANT_STAFF"));
@@ -509,7 +519,7 @@ export default function WorkspacePage() {
               {(adminOverview.statusCounts ?? []).map((entry) => <article key={entry.status}><small>{statusLabel(entry.status)}</small><b>{entry.count}</b></article>)}
             </div>
             <div className="live-panel-heading live-admin-subhead"><div><span className="live-eyebrow">LIVE DISPATCH</span><h2>إسناد طلبات التوصيل</h2></div><span className="live-dispatch-count">{dispatchQueue?.orders.length ?? 0} طلب جاهز</span></div>
-            {!dispatchQueue ? <div className="live-empty">تعذر تحميل قائمة الإسناد.</div> : dispatchQueue.orders.length === 0 ? <div className="live-empty">لا توجد طلبات توصيل جاهزة تنتظر مندوباً.</div> : <div className="live-order-list">{dispatchQueue.orders.map((order) => <article className="live-order live-dispatch-card" key={order.id}><div className="live-order-top"><b>{order.publicCode}</b><span>جاهز للإسناد</span></div><p>{order.merchant.displayName} · {[order.address?.area,order.address?.city].filter(Boolean).join("، ") || "العنوان غير محدد"}</p><div className="live-order-items">{order.items.map((item,i)=><span key={i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-dispatch-controls"><strong>{money(order.totalMinor,order.currency)}</strong><select aria-label={"اختيار مندوب للطلب "+order.publicCode} value={selectedDriverIds[order.id] ?? ""} onChange={(e)=>setSelectedDriverIds((current)=>({...current,[order.id]:e.target.value}))} disabled={busy||dispatchQueue.drivers.length===0}><option value="">اختر المندوب</option>{dispatchQueue.drivers.map(driver=><option key={driver.id} value={driver.id}>{driver.displayName}</option>)}</select><button onClick={()=>assignDriver(order.id)} disabled={busy||dispatchQueue.drivers.length===0||!selectedDriverIds[order.id]}>إسناد للمندوب</button></div>{dispatchQueue.drivers.length===0&&<small className="live-dispatch-hint">لا يوجد مندوب متاح حالياً. سيظهر هنا عند تفعيل حالة التوفر.</small>}</article>)}</div>}
+            {!dispatchQueue ? <div className="live-empty">تعذر تحميل قائمة الإسناد.</div> : dispatchQueue.orders.length === 0 ? <div className="live-empty">لا توجد طلبات توصيل جاهزة تنتظر مندوباً.</div> : <><div className="live-order-toolbar live-dispatch-toolbar"><label>ابحث عن طلب للتعيين<input type="search" value={dispatchSearch} onChange={(e) => setDispatchSearch(e.target.value)} placeholder="رقم الطلب أو المتجر أو المنطقة أو المنتج" /></label><span>{visibleDispatchOrders.length} من {dispatchQueue.orders.length} طلب</span><button type="button" onClick={() => setDispatchSearch("")}>مسح البحث</button></div>{visibleDispatchOrders.length === 0 ? <div className="live-empty">لا توجد طلبات توصيل تطابق البحث.</div> : <div className="live-order-list">{visibleDispatchOrders.map((order) => <article className="live-order live-dispatch-card" key={order.id}><div className="live-order-top"><b>{order.publicCode}</b><span>جاهز للإسناد</span></div><p>{order.merchant.displayName} · {[order.address?.area,order.address?.city].filter(Boolean).join("، ") || "العنوان غير محدد"}</p><div className="live-order-items">{order.items.map((item,i)=><span key={i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-dispatch-controls"><strong>{money(order.totalMinor,order.currency)}</strong><select aria-label={"اختيار مندوب للطلب "+order.publicCode} value={selectedDriverIds[order.id] ?? ""} onChange={(e)=>setSelectedDriverIds((current)=>({...current,[order.id]:e.target.value}))} disabled={busy||dispatchQueue.drivers.length===0}><option value="">اختر المندوب</option>{dispatchQueue.drivers.map(driver=><option key={driver.id} value={driver.id}>{driver.displayName}</option>)}</select><button onClick={()=>assignDriver(order.id)} disabled={busy||dispatchQueue.drivers.length===0||!selectedDriverIds[order.id]}>إسناد للمندوب</button></div>{dispatchQueue.drivers.length===0&&<small className="live-dispatch-hint">لا يوجد مندوب متاح حالياً. سيظهر هنا عند تفعيل حالة التوفر.</small>}</article>)}</div>}</>}
             <div className="live-panel-heading live-admin-subhead"><div><span className="live-eyebrow">LATEST ACTIVITY</span><h2>أحدث الطلبات</h2></div></div>
             {adminOverview.recentOrders.length === 0 ? <div className="live-empty">لا توجد طلبات مسجلة بعد.</div> :
               <div className="live-order-list">{adminOverview.recentOrders.map((order) => <article className="live-order" key={order.id}>
