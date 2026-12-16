@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import { readCityGoLocale, saveCityGoLocale } from "./lib/locale";
 
 type Lang = "ar" | "en" | "fr" | "de" | "ru" | "es" | "tr" | "zh" | "hi" | "ur";
 const languages: { code: Lang; label: string; native: string }[] = [
@@ -61,11 +62,17 @@ const services = [
 
 export default function Home() {
   const [lang, setLang] = useState<Lang>("ar");
+  const [localeReady, setLocaleReady] = useState(false);
   const [active, setActive] = useState("all");
   const [search, setSearch] = useState("");
   const rtl = lang === "ar" || lang === "ur";
   const serviceText = (key: string) => serviceTranslations[lang][key] || key;
-  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = rtl ? "rtl" : "ltr"; }, [lang, rtl]);
+  useEffect(() => { setLang(readCityGoLocale()); setLocaleReady(true); }, []);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = rtl ? "rtl" : "ltr";
+    if (localeReady) saveCityGoLocale(lang);
+  }, [lang, rtl, localeReady]);
   const t = (ar: string, en: string) => lang === "ar" ? ar : lang === "en" ? en : (translations[lang as Exclude<Lang, "ar" | "en">][en] || translations[lang as Exclude<Lang, "ar" | "en">][ar] || en);
   const filtered = useMemo(() => services.filter((s) => {
     const matchesTab = active === "all" || s.id === active;
