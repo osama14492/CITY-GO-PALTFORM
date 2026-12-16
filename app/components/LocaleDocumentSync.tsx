@@ -4,9 +4,9 @@ import { useEffect } from "react";
 import { readCityGoLocale, type CityGoLocale } from "../lib/locale";
 
 function applyLocale(locale: CityGoLocale) {
-  const isArabic = locale === "ar";
+  const isRtl = locale === "ar" || locale === "ur";
   document.documentElement.lang = locale;
-  document.documentElement.dir = isArabic ? "rtl" : "ltr";
+  document.documentElement.dir = isRtl ? "rtl" : "ltr";
 }
 
 export default function LocaleDocumentSync() {
