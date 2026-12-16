@@ -5,6 +5,7 @@ import {
   authorizeOrderTransitionActor,
   validateOrderTransitionRequest,
   canDriverPickUpTask,
+  canAdvanceDeliveryTask,
 } from "./order-rules";
 
 export type TransitionOrderCommand = {
@@ -55,6 +56,13 @@ export async function transitionOrder(
       });
       if (!authorization.allowed) {
         return { ok: false, code: authorization.reason } as const;
+      }
+      if (!canAdvanceDeliveryTask({
+        fulfillmentType: current.fulfillmentType,
+        taskStatus: current.deliveryTask?.status,
+        targetOrderStatus: command.to,
+      })) {
+        return { ok: false, code: "INVALID_TRANSITION" } as const;
       }
       if (
         authorization.transitionActor === "DRIVER" &&
