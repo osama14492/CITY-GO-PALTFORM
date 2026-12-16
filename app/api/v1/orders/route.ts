@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     }
     const name = guest.name.trim();
     const phone = guest.phone.replace(/[\s()-]/g, "");
-    if (name.length < 2 || name.length > 100 || !/^\+?20?1[0125][0-9]{8}$/.test(phone)) {
+    if (name.length < 2 || name.length > 100 || !/^(?:0|\+20)1[0125][0-9]{8}$/.test(phone)) {
       return authJson({ error: "INVALID_GUEST_CONTACT" }, 422);
     }
     const guestId = stableGuestId(config.accessSecret, ip, idempotencyKey);
