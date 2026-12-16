@@ -81,7 +81,7 @@ export default function TrackOrderPage() {
       if (!silent) setBusy(false);
       else setRefreshing(false);
     }
-  }, [code, phone]);
+  }, [code, phone, ar]);
 
   async function lookup(event: FormEvent) {
     event.preventDefault();
@@ -131,7 +131,7 @@ export default function TrackOrderPage() {
           <ul>{order.items.map((item, index) => <li key={index}><span>{item.productName}</span><b>× {item.quantity}</b></li>)}</ul>
           <h2>{t("سجل حالة الطلب", "Order status history")}</h2>
           <ol className="track-timeline">{order.history.map((entry, index) => <li key={index}><span>{statusText(entry.toStatus)}</span><time>{new Date(entry.createdAt).toLocaleString(ar ? "ar-EG" : "en-EG")}</time></li>)}</ol>
-          <small className="track-updated">{t("آخر تحديث من النظام:", "Last system update:")} {new Date(order.updatedAt).toLocaleString("ar-EG")}{lastUpdated && <> · {t("تم التحقق:", "Checked:")} {lastUpdated.toLocaleTimeString(ar ? "ar-EG" : "en-EG")}</>}</small>
+          <small className="track-updated">{t("آخر تحديث من النظام:", "Last system update:")} {new Date(order.updatedAt).toLocaleString(ar ? "ar-EG" : "en-EG")}{lastUpdated && <> · {t("تم التحقق:", "Checked:")} {lastUpdated.toLocaleTimeString(ar ? "ar-EG" : "en-EG")}</>}</small>
         </section>
       )}
       <footer className="track-footnote">{t("تتحدث الحالة تلقائياً كل 30 ثانية أثناء فتح الصفحة. لا نعرض عنوان التوصيل أو بيانات الاتصال.", "Status refreshes automatically every 30 seconds while this page is open. Delivery address and contact details are not displayed.")}</footer>
