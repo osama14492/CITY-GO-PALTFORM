@@ -15,6 +15,7 @@ require.extensions[".ts"] = function(module, filename) {
 
 const prisma = new PrismaClient();
 const { createOrder } = require("../orders/order-creation-service.ts");
+const { transitionOrder } = require("../orders/order-transition-service.ts");
 
 test("PostgreSQL guest pickup order persists contact, server pricing, history, and idempotent replay", async () => {
   const suffix = crypto.randomUUID();
@@ -112,6 +113,39 @@ test("PostgreSQL guest pickup order persists contact, server pricing, history, a
     assert.equal(record.state, "COMPLETED");
     assert.equal(record.responseStatus, 201);
     assert.equal(record.resourceId, first.body.orderId);
+
+    const stranger = {
+      userId: crypto.randomUUID(), roles: ["CUSTOMER"], merchantIds: [], mfaVerified: false,
+    };
+    const denied = await transitionOrder(prisma, stranger, {
+      orderId: first.body.orderId, to: "CANCELLED", reason: "Customer requested cancellation",
+    });
+    assert.deepEqual(denied, { ok: false, code: "NOT_AUTHORIZED" });
+
+    const cancelled = await transitionOrder(prisma, actor, {
+      orderId: first.body.orderId, to: "CANCELLED", reason: "Customer requested cancellation",
+    });
+    assert.equal(cancelled.ok, true);
+    if (!cancelled.ok) throw new Error("Customer cancellation failed: " + cancelled.code);
+    assert.equal(cancelled.from, "PENDING_MERCHANT");
+    assert.equal(cancelled.to, "CANCELLED");
+
+    const cancelledOrder = await prisma.order.findUnique({
+      where: { id: first.body.orderId },
+      include: { history: { orderBy: { createdAt: "asc" } } },
+    });
+    assert.equal(cancelledOrder.status, "CANCELLED");
+    assert.equal(cancelledOrder.history.length, 2);
+    assert.equal(cancelledOrder.history[1].fromStatus, "PENDING_MERCHANT");
+    assert.equal(cancelledOrder.history[1].toStatus, "CANCELLED");
+    assert.equal(cancelledOrder.history[1].note, "Customer requested cancellation");
+
+    const cancellationAudit = await prisma.auditLog.findFirst({
+      where: { actorId: userId, entityType: "ORDER", entityId: first.body.orderId, action: "ORDER_STATUS_CHANGED" },
+      select: { metadata: true },
+    });
+    assert.equal(cancellationAudit.metadata.actorRole, "CUSTOMER");
+    assert.equal(cancellationAudit.metadata.to, "CANCELLED");
   } finally {
     if (userId) {
       const orders = await prisma.order.findMany({ where: { customerId: userId }, select: { id: true } });
