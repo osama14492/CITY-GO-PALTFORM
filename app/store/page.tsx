@@ -187,6 +187,7 @@ export default function StorePage() {
         <div className="store-header-actions">
           <button className="store-lang" onClick={() => setLang(ar ? "en" : "ar")}>{ar ? "English" : "العربية"}</button>
           <a className="store-login" href="/workspace">{t("تسجيل الدخول", "Sign in")}</a>
+          <a className="store-login" href="/track">{t("متابعة طلب", "Track order")}</a>
           <button className="store-cart-trigger" onClick={() => setShowCart(!showCart)}>{t("السلة", "Cart")} · {cart.reduce((sum, line) => sum + line.quantity, 0)}</button>
         </div>
       </header>
