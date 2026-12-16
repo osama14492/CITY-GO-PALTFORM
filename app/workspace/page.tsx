@@ -140,6 +140,7 @@ export default function WorkspacePage() {
   const [selectedDriverIds, setSelectedDriverIds] = useState<Record<string,string>>({});
   const [driverStatus, setDriverStatus] = useState("OFFLINE");
   const [health, setHealth] = useState("checking");
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
 
   const loadIdentity = useCallback(async () => {
     const result = await request<{ user: User }>("/api/v1/me");
@@ -206,6 +207,7 @@ export default function WorkspacePage() {
           return next;
         });
       }
+      setLastUpdatedAt(new Date().toISOString());
     } catch (err) {
       setCatalogLoading(false);
       setError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED"));
@@ -236,6 +238,22 @@ export default function WorkspacePage() {
   useEffect(() => {
     if (user) void loadData(user, view);
   }, [user, view, loadData]);
+
+  useEffect(() => {
+    if (!user || view === "admin" || (view === "merchant" && merchantSection !== "orders")) return;
+    let inFlight = false;
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || inFlight) return;
+      inFlight = true;
+      void loadData(user, view).finally(() => { inFlight = false; });
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [user, view, merchantSection, loadData]);
 
   async function login(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
@@ -380,7 +398,7 @@ export default function WorkspacePage() {
   return (
     <main className="live-workspace" dir="rtl">
       <header className="live-header"><a href="/"><Image src="/city-go-logo.png" alt="CITY GO" width={58} height={58} unoptimized /><span><b>CITY GO</b><small>YOUR CITY. ONE APP.</small></span></a><div className="live-user"><a className="live-account-link" href="/account">حسابي وعناويني</a>{(user.roles.includes("SUPPORT") || user.roles.includes("OPERATIONS_ADMIN")) && <a className="live-account-link" href="/support/desk">مركز إدارة الدعم</a>}<span>{user.displayName}</span><button onClick={logout} disabled={busy}>تسجيل الخروج</button></div></header>
-      <section className="live-welcome"><div><span className="live-eyebrow">CITY GO · مساحة التشغيل</span><h1>أهلاً، {user.displayName}</h1><p>بيانات الحساب والطلبات تُحمّل مباشرة من قاعدة البيانات.</p></div><div className="live-connection"><i className="health-dot ready" /> قاعدة البيانات متصلة</div></section>
+      <section className="live-welcome"><div><span className="live-eyebrow">CITY GO · مساحة التشغيل</span><h1>أهلاً، {user.displayName}</h1><p>بيانات الحساب والطلبات تُحمّل مباشرة من قاعدة البيانات.</p>{lastUpdatedAt && <small>آخر تحديث: {new Date(lastUpdatedAt).toLocaleTimeString("ar-EG")} · التحديث التلقائي كل 30 ثانية</small>}</div><div className="live-connection"><i className="health-dot ready" /> قاعدة البيانات متصلة</div></section>
       {availableViews.length > 1 && <nav className="live-tabs">{availableViews.map((item) => <button key={item.id} className={view === item.id ? "selected" : ""} onClick={() => setView(item.id)}>{item.label}</button>)}</nav>}
       {error && <div className="live-error live-page-error" role="alert">{error}</div>}
 
