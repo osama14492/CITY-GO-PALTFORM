@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import LocaleDocumentSync from "./components/LocaleDocumentSync";
+import LanguageSwitcher from "./components/LanguageSwitcher";
 
 export const metadata: Metadata = {
   title: "CITY GO — YOUR CITY. ONE APP.",
@@ -12,7 +13,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ar" dir="rtl">
-      <body><LocaleDocumentSync />{children}</body>
+      <body>
+        <LocaleDocumentSync />
+        <LanguageSwitcher />
+        {children}
+      </body>
     </html>
   );
 }
