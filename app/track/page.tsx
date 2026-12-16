@@ -1,7 +1,7 @@
 "use client";
 
 import "./track.css";
-import { readCityGoLocale, saveCityGoLocale } from "../lib/locale";
+import { CITY_GO_LOCALES, readCityGoLocale, saveCityGoLocale, type CityGoLocale } from "../lib/locale";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 type TrackingOrder = {
@@ -31,7 +31,7 @@ const statusAr: Record<string, string> = {
 };
 
 export default function TrackOrderPage() {
-  const [lang, setLang] = useState<"ar" | "en">("ar");
+  const [lang, setLang] = useState<CityGoLocale>("ar");
   const ar = lang === "ar";
   const t = (arabic: string, english: string) => ar ? arabic : english;
   const statusEn: Record<string, string> = { PENDING_MERCHANT: "Waiting for store", ACCEPTED: "Accepted", PREPARING: "Being prepared", READY_FOR_PICKUP: "Ready for pickup", ASSIGNED: "Courier assigned", PICKED_UP: "On the way", DELIVERED: "Delivered", CANCELLED: "Cancelled", REJECTED: "Rejected" };
@@ -45,7 +45,7 @@ export default function TrackOrderPage() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const inFlight = useRef(false);
 
-  useEffect(() => { setLang(readCityGoLocale() === "ar" ? "ar" : "en"); }, []);
+  useEffect(() => { const sync = () => setLang(readCityGoLocale()); sync(); window.addEventListener("citygo:locale-change", sync); window.addEventListener("storage", sync); return () => { window.removeEventListener("citygo:locale-change", sync); window.removeEventListener("storage", sync); }; }, []);
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = ar ? "rtl" : "ltr"; }, [lang, ar]);
 
   const lookupOrder = useCallback(async (silent = false) => {
@@ -107,7 +107,7 @@ export default function TrackOrderPage() {
     <main className="track-page" dir={ar ? "rtl" : "ltr"}>
       <header className="track-header">
         <a href="/store" className="track-brand"><img src="/city-go-logo.png" alt="CITY GO" /><span>CITY GO<small>YOUR CITY. ONE APP.</small></span></a>
-        <div className="track-header-actions"><button type="button" onClick={() => { const next = ar ? "en" : "ar"; setLang(next); saveCityGoLocale(next); }}>{ar ? "English" : "العربية"}</button><a href="/store">{t("العودة إلى المتاجر", "Back to stores")}</a></div>
+        <div className="track-header-actions"><select aria-label="Language" value={lang} onChange={(event) => saveCityGoLocale(event.target.value as CityGoLocale)}>{CITY_GO_LOCALES.map((code) => <option key={code} value={code}>{code.toUpperCase()}</option>)}</select><a href="/store">{t("العودة إلى المتاجر", "Back to stores")}</a></div>
       </header>
       <section className="track-intro">
         <span>{t("CITY GO · متابعة الطلب", "CITY GO · ORDER TRACKING")}</span>
