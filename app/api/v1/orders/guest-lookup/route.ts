@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { prisma } from "../../../../../lib/db/prisma";
 import { readUniqueCookie } from "../../../../../backend/auth/request-actor";
@@ -6,12 +5,12 @@ import { verifyCsrfToken } from "../../../../../backend/auth/cookie-security";
 import {
   applyAuthRateLimits, authJson, getAuthHttpConfig, hasTrustedOrigin, trustedClientIp,
 } from "../../../../../backend/auth/http-boundary";
+import {
+  guestOrderLookupRateLimitScopes, normalizeGuestOrderCode, normalizeGuestOrderPhone, toGuestOrderTrackingDto,
+} from "../../../../../backend/orders/guest-order-lookup-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const phonePattern = /^(?:0|\+20)1[0125][0-9]{8}$/;
-const codePattern = /^CG-[A-F0-9]{10}$/;
 
 export async function POST(request: NextRequest) {
   const config = getAuthHttpConfig();
@@ -35,20 +34,21 @@ export async function POST(request: NextRequest) {
     return authJson({ error: "INVALID_REQUEST" }, 400);
   }
 
-  const publicCode = input.publicCode.trim().toUpperCase();
-  const phone = input.phone.replace(/[\s()-]/g, "");
-  if (!codePattern.test(publicCode) || !phonePattern.test(phone)) {
-    return authJson({ error: "ORDER_NOT_FOUND" }, 404);
-  }
+  const publicCode = normalizeGuestOrderCode(input.publicCode);
+  const phone = normalizeGuestOrderPhone(input.phone);
+  if (!publicCode || !phone) return authJson({ error: "ORDER_NOT_FOUND" }, 404);
 
   const ip = trustedClientIp(request);
   if (!ip) return authJson({ error: "TEMPORARY_UNAVAILABLE" }, 503);
-  const codeKey = createHash("sha256").update(publicCode).digest("hex");
-  const phoneKey = createHash("sha256").update(phone).digest("hex");
-  const limits = await applyAuthRateLimits(
-    ["guest-order-lookup:ip:" + ip, "guest-order-lookup:code:" + codeKey, "guest-order-lookup:phone:" + phoneKey],
-    { maxAttempts: 10, windowSeconds: 60, blockSeconds: 300 },
-  );
+  let limits;
+  try {
+    limits = await applyAuthRateLimits(
+      guestOrderLookupRateLimitScopes(ip, publicCode, phone),
+      { maxAttempts: 10, windowSeconds: 60, blockSeconds: 300 },
+    );
+  } catch {
+    return authJson({ error: "TEMPORARY_UNAVAILABLE" }, 503);
+  }
   if (!limits.allowed) {
     return authJson(
       { error: limits.unavailable ? "TEMPORARY_UNAVAILABLE" : "RATE_LIMITED" },
@@ -72,22 +72,7 @@ export async function POST(request: NextRequest) {
       },
     });
     if (!order) return authJson({ error: "ORDER_NOT_FOUND" }, 404);
-    return authJson({
-      order: {
-        publicCode: order.publicCode,
-        status: order.status,
-        fulfillmentType: order.fulfillmentType,
-        currency: order.currency,
-        totalMinor: order.totalMinor.toString(),
-        createdAt: order.createdAt.toISOString(),
-        updatedAt: order.updatedAt.toISOString(),
-        merchant: order.merchant,
-        items: order.items,
-        history: order.history.map((entry) => ({
-          ...entry, createdAt: entry.createdAt.toISOString(),
-        })),
-      },
-    });
+    return authJson({ order: toGuestOrderTrackingDto(order) });
   } catch {
     return authJson({ error: "ORDER_LOOKUP_UNAVAILABLE" }, 503);
   }
