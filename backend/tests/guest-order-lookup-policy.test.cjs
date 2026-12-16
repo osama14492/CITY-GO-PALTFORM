@@ -15,11 +15,48 @@ loaded.filename = filename;
 loaded.paths = Module._nodeModulePaths(path.dirname(filename));
 loaded._compile(compiled.outputText, filename);
 const {
+  parseGuestOrderLookupBody,
   normalizeGuestOrderCode,
   normalizeGuestOrderPhone,
   guestOrderLookupRateLimitScopes,
   toGuestOrderTrackingDto,
 } = loaded.exports;
+
+
+test("guest lookup request parser accepts only the two expected string fields", async () => {
+  const stream = (value) => new ReadableStream({
+    start(controller) { controller.enqueue(new TextEncoder().encode(value)); controller.close(); },
+  });
+  const valid = await parseGuestOrderLookupBody(stream(JSON.stringify({
+    publicCode: "CG-A1B2C3D4E5", phone: "01012345678",
+  })));
+  assert.deepEqual(valid, {
+    ok: true, value: { publicCode: "CG-A1B2C3D4E5", phone: "01012345678" },
+  });
+  for (const value of [
+    "not-json",
+    "[]",
+    "null",
+    JSON.stringify({ publicCode: "CG-A1B2C3D4E5", phone: 1012345678 }),
+    JSON.stringify({ publicCode: "CG-A1B2C3D4E5", phone: "01012345678", extra: "unexpected" }),
+  ]) {
+    assert.deepEqual(await parseGuestOrderLookupBody(stream(value)), { ok: false, reason: "INVALID" });
+  }
+});
+
+test("guest lookup request parser rejects oversized streamed bodies even without content-length", async () => {
+  let cancelled = false;
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(2048));
+      controller.enqueue(new Uint8Array(2049));
+      controller.close();
+    },
+    cancel() { cancelled = true; },
+  });
+  assert.deepEqual(await parseGuestOrderLookupBody(stream, 4096), { ok: false, reason: "TOO_LARGE" });
+  assert.equal(cancelled, true);
+});
 
 test("guest lookup normalizes valid order codes and rejects malformed input", () => {
   assert.equal(normalizeGuestOrderCode(" cg-a1b2c3d4e5 "), "CG-A1B2C3D4E5");
