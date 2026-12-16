@@ -148,6 +148,8 @@ export default function WorkspacePage() {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [orderFilter, setOrderFilter] = useState<"ALL" | "ACTIVE" | "COMPLETED" | "CANCELLED">("ALL");
   const [orderSearch, setOrderSearch] = useState("");
+  const [taskSearch, setTaskSearch] = useState("");
+  const [taskFilter, setTaskFilter] = useState<"ALL" | "WAITING" | "IN_PROGRESS">("ALL");
 
   const loadIdentity = useCallback(async () => {
     const result = await request<{ user: User }>("/api/v1/me");
@@ -378,6 +380,23 @@ export default function WorkspacePage() {
       return searchable.includes(query);
     });
   }, [orders, orderFilter, orderSearch]);
+  const visibleTasks = useMemo(() => {
+    const query = taskSearch.trim().toLocaleLowerCase();
+    return tasks.filter((task) => {
+      if (taskFilter === "WAITING" && task.status !== "ASSIGNED") return false;
+      if (taskFilter === "IN_PROGRESS" && task.status !== "ACCEPTED" && task.status !== "PICKED_UP") return false;
+      if (!query) return true;
+      const address = task.order.address;
+      const searchable = [
+        task.order.publicCode, task.order.merchant.displayName, task.order.customer.displayName,
+        address?.recipient, address?.phone, address?.addressLine, address?.area, address?.city,
+        ...task.order.items.map((item) => item.productName),
+      ].filter(Boolean).join(" ").toLocaleLowerCase();
+      return searchable.includes(query);
+    });
+  }, [tasks, taskSearch, taskFilter]);
+  const waitingTasks = tasks.filter((task) => task.status === "ASSIGNED").length;
+  const inProgressTasks = tasks.filter((task) => task.status === "ACCEPTED" || task.status === "PICKED_UP").length;
   const canMerchant = Boolean(user?.roles.some((r) => r === "MERCHANT_OWNER" || r === "MERCHANT_STAFF"));
   const canCourier = Boolean(user?.roles.includes("DRIVER"));
   const canCustomer = Boolean(user?.roles.includes("CUSTOMER"));
@@ -460,7 +479,13 @@ export default function WorkspacePage() {
       {view === "courier" && canCourier && <section className="live-panel">
         <div className="live-panel-heading"><div><span className="live-eyebrow">COURIER WORKSPACE</span><h2>مهام التوصيل</h2></div><button onClick={() => user && void loadData(user, "courier")} disabled={busy}>تحديث ↻</button></div>
         <div className="live-availability"><span>حالة التوفر: <b>{driverStatus === "AVAILABLE" ? "متاح لاستلام المهام" : driverStatus}</b></span><button onClick={() => availability(driverStatus === "AVAILABLE" ? "OFFLINE" : "AVAILABLE")} disabled={busy}>{driverStatus === "AVAILABLE" ? "إيقاف التوفر" : "تفعيل التوفر"}</button></div>
-        {tasks.length === 0 ? <div className="live-empty">لا توجد مهام مسندة إليك حالياً.</div> : <div className="live-order-list">{tasks.map((task) => <article className="live-order" key={task.id}><div className="live-order-top"><b>{task.order.publicCode}</b><span>{statusLabel(task.status)}</span></div><p>المتجر: {task.order.merchant.displayName} · العميل: {task.order.customer.displayName}</p><p>العنوان: {task.order.address ? [task.order.address.addressLine, task.order.address.area, task.order.address.city].filter(Boolean).join("، ") : "غير محدد"}</p>{task.order.address?.recipient && <p>المستلم: {task.order.address.recipient}</p>}{task.order.address && <p><a className="live-contact-link" href={task.order.address.latitude && task.order.address.longitude ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${task.order.address.latitude},${task.order.address.longitude}`)}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([task.order.address.addressLine,task.order.address.area,task.order.address.city].filter(Boolean).join(", "))}`} target="_blank" rel="noopener noreferrer">فتح الاتجاهات إلى العميل ↗</a></p>}{task.order.address?.phone && <p><a className="live-contact-link" href={`tel:${task.order.address.phone}`}>اتصال بالعميل: {task.order.address.phone}</a></p>}{task.order.address?.instructions && <p>تعليمات الوصول: {task.order.address.instructions}</p>}{task.order.customerNote && <p>ملاحظة العميل: {task.order.customerNote}</p>}{task.order.merchant.phone && <p><a className="live-contact-link" href={`tel:${task.order.merchant.phone}`}>اتصال بالمتجر: {task.order.merchant.phone}</a></p>}<div className="live-order-items">{task.order.items.map((item, i) => <span key={i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-order-bottom"><strong>{money(task.order.totalMinor, task.order.currency)}</strong><div className="live-order-actions">{task.status === "ASSIGNED" && <><button onClick={() => taskAction(task.id, "accept")} disabled={busy}>قبول المهمة</button><button className="danger" onClick={() => taskAction(task.id, "decline")} disabled={busy}>رفض المهمة</button></>}{task.status === "ACCEPTED" && <button onClick={() => changeOrder(task.order.id, "PICKED_UP")} disabled={busy}>استلام الطلب من المتجر</button>}{task.status === "PICKED_UP" && <button onClick={() => changeOrder(task.order.id, "DELIVERED")} disabled={busy}>تأكيد التسليم للعميل</button>}</div></div></article>)}</div>}
+        <div className="live-driver-task-toolbar">
+          <label>ابحث في المهام<input type="search" value={taskSearch} onChange={(e) => setTaskSearch(e.target.value)} placeholder="رقم الطلب أو العميل أو العنوان أو المنتج" /></label>
+          <label>عرض المهام<select value={taskFilter} onChange={(e) => setTaskFilter(e.target.value as typeof taskFilter)}><option value="ALL">كل المهام</option><option value="WAITING">بانتظار قرارك ({waitingTasks})</option><option value="IN_PROGRESS">قيد التنفيذ ({inProgressTasks})</option></select></label>
+          <span>{visibleTasks.length} من {tasks.length} مهمة</span>
+          <button type="button" onClick={() => { setTaskSearch(""); setTaskFilter("ALL"); }}>مسح البحث</button>
+        </div>
+        {tasks.length === 0 ? <div className="live-empty">لا توجد مهام مسندة إليك حالياً.</div> : visibleTasks.length === 0 ? <div className="live-empty">لا توجد مهام تطابق البحث أو التصفية المحددة.</div> : <div className="live-order-list">{visibleTasks.map((task) => <article className="live-order" key={task.id}><div className="live-order-top"><b>{task.order.publicCode}</b><span>{statusLabel(task.status)}</span></div><p>المتجر: {task.order.merchant.displayName} · العميل: {task.order.customer.displayName}</p><p>العنوان: {task.order.address ? [task.order.address.addressLine, task.order.address.area, task.order.address.city].filter(Boolean).join("، ") : "غير محدد"}</p>{task.order.address?.recipient && <p>المستلم: {task.order.address.recipient}</p>}{task.order.address && <p><a className="live-contact-link" href={task.order.address.latitude && task.order.address.longitude ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${task.order.address.latitude},${task.order.address.longitude}`)}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([task.order.address.addressLine,task.order.address.area,task.order.address.city].filter(Boolean).join(", "))}`} target="_blank" rel="noopener noreferrer">فتح الاتجاهات إلى العميل ↗</a></p>}{task.order.address?.phone && <p><a className="live-contact-link" href={`tel:${task.order.address.phone}`}>اتصال بالعميل: {task.order.address.phone}</a></p>}{task.order.address?.instructions && <p>تعليمات الوصول: {task.order.address.instructions}</p>}{task.order.customerNote && <p>ملاحظة العميل: {task.order.customerNote}</p>}{task.order.merchant.phone && <p><a className="live-contact-link" href={`tel:${task.order.merchant.phone}`}>اتصال بالمتجر: {task.order.merchant.phone}</a></p>}<div className="live-order-items">{task.order.items.map((item, i) => <span key={i}>{item.productName} × {item.quantity}</span>)}</div><div className="live-order-bottom"><strong>{money(task.order.totalMinor, task.order.currency)}</strong><div className="live-order-actions">{task.status === "ASSIGNED" && <><button onClick={() => taskAction(task.id, "accept")} disabled={busy}>قبول المهمة</button><button className="danger" onClick={() => taskAction(task.id, "decline")} disabled={busy}>رفض المهمة</button></>}{task.status === "ACCEPTED" && <button onClick={() => changeOrder(task.order.id, "PICKED_UP")} disabled={busy}>استلام الطلب من المتجر</button>}{task.status === "PICKED_UP" && <button onClick={() => changeOrder(task.order.id, "DELIVERED")} disabled={busy}>تأكيد التسليم للعميل</button>}</div></div></article>)}</div>}
       </section>}
 
       {view === "admin" && <section className="live-panel">
