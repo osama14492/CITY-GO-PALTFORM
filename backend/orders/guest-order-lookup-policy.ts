@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 const codePattern = /^CG-[A-F0-9]{10}$/;
-const phonePattern = /^(?:0|\\+20)1[0125][0-9]{8}$/;
+const phonePattern = /^(?:0|\+20)1[0125][0-9]{8}$/;
 
 export function normalizeGuestOrderCode(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -11,7 +11,7 @@ export function normalizeGuestOrderCode(value: unknown): string | null {
 
 export function normalizeGuestOrderPhone(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const normalized = value.replace(/[\\s()-]/g, "");
+  const normalized = value.replace(/[\s()-]/g, "");
   return phonePattern.test(normalized) ? normalized : null;
 }
 
