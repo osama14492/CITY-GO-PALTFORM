@@ -59,14 +59,14 @@ export async function POST(request: NextRequest) {
 
   try {
     const order = await prisma.order.findFirst({
-      where: { publicCode, guestPhone: phone, customer: { isGuest: true } },
+      where: { publicCode, guestPhone: phone, customer: { is: { isGuest: true } } },
       select: {
         publicCode: true, status: true, fulfillmentType: true, currency: true,
         totalMinor: true, createdAt: true, updatedAt: true,
         merchant: { select: { displayName: true } },
         items: { select: { productName: true, quantity: true } },
         history: {
-          select: { fromStatus: true, toStatus: true, note: true, createdAt: true },
+          select: { fromStatus: true, toStatus: true, createdAt: true },
           orderBy: { createdAt: "asc" },
         },
       },
