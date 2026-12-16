@@ -1,7 +1,7 @@
 "use client";
 
 import "./store.css";
-import { readCityGoLocale, saveCityGoLocale } from "../lib/locale";
+import { CITY_GO_LOCALES, readCityGoLocale, saveCityGoLocale, type CityGoLocale } from "../lib/locale";
 
 import { useEffect, useMemo, useState } from "react";
 
@@ -16,9 +16,9 @@ type Catalog = { deliveryAvailable?: boolean; merchant: Merchant & { coverUrl?: 
 type ApiError = { error?: string };
 type SavedAddress = { id: string; label: string | null; recipient: string; phone: string; addressLine: string; area: string; city: string; latitude: string | null; longitude: string | null };
 
-function money(minor: string, currency: string, lang: "ar" | "en") {
+function money(minor: string, currency: string, lang: CityGoLocale) {
   const amount = Number(minor) / 100;
-  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", {
+  return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : `${lang}-EG`, {
     style: "currency", currency, maximumFractionDigits: 2,
   }).format(amount);
 }
@@ -30,8 +30,8 @@ function csrfCookie() {
 }
 
 export default function StorePage() {
-  const [lang, setLang] = useState<"ar" | "en">("ar");
-  useEffect(() => { setLang(readCityGoLocale() === "ar" ? "ar" : "en"); }, []);
+  const [lang, setLang] = useState<CityGoLocale>("ar");
+  useEffect(() => { const sync = () => setLang(readCityGoLocale()); sync(); window.addEventListener("citygo:locale-change", sync); window.addEventListener("storage", sync); return () => { window.removeEventListener("citygo:locale-change", sync); window.removeEventListener("storage", sync); }; }, []);
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -187,7 +187,7 @@ export default function StorePage() {
       <header className="store-header">
         <a href="/" className="store-brand"><img src="/city-go-logo.png" alt="CITY GO" /><span>CITY GO<small>YOUR CITY. ONE APP.</small></span></a>
         <div className="store-header-actions">
-          <button className="store-lang" onClick={() => { const next = ar ? "en" : "ar"; setLang(next); saveCityGoLocale(next); }}>{ar ? "English" : "العربية"}</button>
+          <select className="store-lang" aria-label="Language" value={lang} onChange={(event) => saveCityGoLocale(event.target.value as CityGoLocale)}>{CITY_GO_LOCALES.map((code) => <option key={code} value={code}>{code.toUpperCase()}</option>)}</select>
           <a className="store-login" href="/workspace">{t("تسجيل الدخول", "Sign in")}</a>
           <a className="store-login" href="/track">{t("متابعة طلب", "Track order")}</a>
           <button className="store-cart-trigger" onClick={() => setShowCart(!showCart)}>{t("السلة", "Cart")} · {cart.reduce((sum, line) => sum + line.quantity, 0)}</button>
