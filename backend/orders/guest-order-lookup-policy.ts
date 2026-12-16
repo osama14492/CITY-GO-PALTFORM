@@ -1,5 +1,66 @@
 import { createHash } from "node:crypto";
 
+
+export type GuestOrderLookupBodyResult =
+  | { ok: true; value: { publicCode: string; phone: string } }
+  | { ok: false; reason: "TOO_LARGE" | "INVALID" };
+
+export async function parseGuestOrderLookupBody(
+  stream: ReadableStream<Uint8Array> | null,
+  maxBytes = 4096,
+): Promise<GuestOrderLookupBodyResult> {
+  if (!stream || !Number.isSafeInteger(maxBytes) || maxBytes < 1) {
+    return { ok: false, reason: "INVALID" };
+  }
+
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return { ok: false, reason: "TOO_LARGE" };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, reason: "INVALID" };
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return { ok: false, reason: "INVALID" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, reason: "INVALID" };
+  }
+
+  const input = parsed as Record<string, unknown>;
+  if (
+    Object.keys(input).some((key) => key !== "publicCode" && key !== "phone") ||
+    typeof input.publicCode !== "string" ||
+    typeof input.phone !== "string"
+  ) {
+    return { ok: false, reason: "INVALID" };
+  }
+  return { ok: true, value: { publicCode: input.publicCode, phone: input.phone } };
+}
+
 const codePattern = /^CG-[A-F0-9]{10}$/;
 const phonePattern = /^(?:0|\+20)1[0125][0-9]{8}$/;
 
