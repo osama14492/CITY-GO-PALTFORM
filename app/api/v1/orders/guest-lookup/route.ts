@@ -10,7 +10,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const phonePattern = /^(?:0|\\+20)1[0125][0-9]{8}$/;
+const phonePattern = /^(?:0|\+20)1[0125][0-9]{8}$/;
 const codePattern = /^CG-[A-F0-9]{10}$/;
 
 export async function POST(request: NextRequest) {
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
   }
 
   const publicCode = input.publicCode.trim().toUpperCase();
-  const phone = input.phone.replace(/[\\s()-]/g, "");
+  const phone = input.phone.replace(/[\s()-]/g, "");
   if (!codePattern.test(publicCode) || !phonePattern.test(phone)) {
     return authJson({ error: "ORDER_NOT_FOUND" }, 404);
   }
