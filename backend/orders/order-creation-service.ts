@@ -60,8 +60,9 @@ export async function createOrder(
 
   try {
     return await db.$transaction(async (tx: Prisma.TransactionClient) => {
-      const user = await tx.user.findFirst({ where: { id: actor.userId, status: "ACTIVE" }, select: { id: true } });
+      const user = await tx.user.findFirst({ where: { id: actor.userId, status: "ACTIVE" }, select: { id: true, isGuest: true } });
       if (!user) return failed("CUSTOMER_NOT_ACTIVE", 403);
+      if (user.isGuest !== Boolean(input.guestContact)) return failed("GUEST_CONTACT_REQUIRED", 422);
 
       const prior = await tx.idempotencyRecord.findUnique({
         where: { actorId_key: { actorId: actor.userId, key } },
@@ -158,6 +159,8 @@ export async function createOrder(
           subtotalMinor: priced.subtotalMinor, deliveryFeeMinor: priced.deliveryFeeMinor,
           discountMinor: priced.discountMinor, totalMinor: priced.totalMinor,
           customerNote: input.customerNote?.trim() || null,
+          guestName: input.guestContact?.name.trim() ?? null,
+          guestPhone: input.guestContact?.phone.replace(/[\\s()-]/g, "") ?? null,
           items: { create: priced.items.map((item) => ({
             productId: item.productId, productName: item.productName,
             quantity: item.quantity, unitPriceMinor: item.unitPriceMinor, lineTotalMinor: item.lineTotalMinor,
