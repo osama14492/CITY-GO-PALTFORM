@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
         select: {
           id: true, publicCode: true, status: true, fulfillmentType: true, currency: true,
           subtotalMinor: true, deliveryFeeMinor: true, discountMinor: true, totalMinor: true,
-          customerNote: true, createdAt: true,
+          customerNote: true, guestName: true, guestPhone: true, createdAt: true,
           customer: { select: { displayName: true } },
           address: { select: { recipient: true, phone: true, addressLine: true, area: true, city: true, instructions: true } },
           items: { select: { id: true, productName: true, quantity: true, unitPriceMinor: true, lineTotalMinor: true } },

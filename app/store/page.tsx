@@ -42,6 +42,9 @@ export default function StorePage() {
   const [showCart, setShowCart] = useState(false);
   const [fulfillmentType, setFulfillmentType] = useState<"PICKUP" | "DELIVERY">("PICKUP");
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [guestName, setGuestName] = useState("");
+  const [guestPhone, setGuestPhone] = useState("");
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [customerNote, setCustomerNote] = useState("");
   const [orderTotal, setOrderTotal] = useState("");
@@ -91,7 +94,13 @@ export default function StorePage() {
       if (addressResponse.ok) {
         const addressBody = await addressResponse.json() as { data: SavedAddress[] };
         setAddresses(addressBody.data);
-      } else { setAddresses([]); }
+        setIsAuthenticated(true);
+      } else {
+        setAddresses([]);
+        setIsAuthenticated(addressResponse.status === 401 ? false : null);
+      }
+      setGuestName("");
+      setGuestPhone("");
       setShowCart(false);
     } catch {
       setNotice(t("تعذر تحميل قائمة المتجر.", "Could not load this store's catalog."));
@@ -112,6 +121,10 @@ export default function StorePage() {
 
   async function checkout() {
     if (!catalog || cart.length === 0 || mixedCurrency) return;
+    if (isAuthenticated === null) { setNotice(t("تعذر التحقق من حالة الدخول. حدّث الصفحة وحاول مجدداً.", "Could not verify sign-in status. Refresh and try again.")); return; }
+    if (!isAuthenticated && (guestName.trim().length < 2 || !/^(?:0|\+20)1[0125][0-9]{8}$/.test(guestPhone.replace(/[\s()-]/g, "")))) {
+      setNotice(t("أدخل الاسم ورقم هاتف مصري صحيح لإتمام الطلب كضيف.", "Enter your name and a valid Egyptian mobile number to check out as a guest.")); return;
+    }
     if (fulfillmentType === "DELIVERY" && (!selectedAddressId || !addresses.some((address) => address.id === selectedAddressId && address.latitude !== null && address.longitude !== null))) {
       setNotice(t("اختر عنواناً محفوظاً يحتوي على موقع جغرافي دقيق، أو أضف موقعك من صفحة حسابي.", "Choose a saved address with GPS coordinates, or add your location from My Account."));
       return;
@@ -131,12 +144,13 @@ export default function StorePage() {
           fulfillmentType,
           ...(fulfillmentType === "DELIVERY" ? { addressId: selectedAddressId } : {}),
           ...(customerNote.trim() ? { customerNote: customerNote.trim() } : {}),
+          ...(!isAuthenticated ? { guestContact: { name: guestName.trim(), phone: guestPhone.replace(/[\s()-]/g, "") } } : {}),
           items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
         }),
       });
       const body = await response.json();
       if (response.status === 401) {
-        setNotice(t("سجّل الدخول أولاً لإتمام الطلب. بعد تسجيل الدخول ارجع إلى المتجر.", "Please sign in to place the order, then return to the store."));
+        setNotice(t("تعذر إتمام الطلب. حدّث الصفحة أو سجّل الدخول ثم حاول مجدداً.", "Could not place the order. Refresh or sign in, then try again."));
         return;
       }
       if (!response.ok) {
@@ -285,12 +299,13 @@ export default function StorePage() {
             <><div className="store-cart-lines">{cart.map((line) => <div className="store-cart-line" key={line.product.id}><div><strong>{ar ? line.product.nameAr : line.product.nameEn}</strong><small>{money(line.product.priceMinor, line.product.currency, lang)}</small></div><div className="store-quantity"><button onClick={() => changeQuantity(line.product, -1)}>−</button><span>{line.quantity}</span><button onClick={() => changeQuantity(line.product, 1)}>+</button></div></div>)}</div>
               {mixedCurrency ? <p className="store-warning">{t("لا يمكن جمع عملات مختلفة في طلب واحد. أفرغ السلة وابدأ بمتجر بعملة واحدة.", "A single order cannot mix currencies. Clear the cart and use one currency.")}</p> :
                 <div className="store-cart-total"><span>{t("الإجمالي قبل أي رسوم", "Subtotal before any fees")}</span><strong>{money(cartTotal, cartCurrency, lang)}</strong></div>}
-              <div className="store-fulfillment-options"><strong>{t("طريقة الاستلام", "Fulfillment")}</strong><label><input type="radio" name="fulfillment" checked={fulfillmentType === "PICKUP"} onChange={() => setFulfillmentType("PICKUP")} /> {t("استلام من المتجر", "Store pickup")}</label>{catalog?.deliveryAvailable && (catalog?.merchant?.serviceAreas?.length ?? 0) > 0 ? <label><input type="radio" name="fulfillment" checked={fulfillmentType === "DELIVERY"} onChange={() => setFulfillmentType("DELIVERY")} /> {t("توصيل إلى عنواني", "Deliver to my address")}</label> : <small>{t("التوصيل غير متاح حالياً لهذا المتجر.", "Delivery is not currently enabled for this store.")}</small>}</div>
+              <div className="store-fulfillment-options"><strong>{t("طريقة الاستلام", "Fulfillment")}</strong><label><input type="radio" name="fulfillment" checked={fulfillmentType === "PICKUP"} onChange={() => setFulfillmentType("PICKUP")} /> {t("استلام من المتجر", "Store pickup")}</label>{catalog?.deliveryAvailable && (catalog?.merchant?.serviceAreas?.length ?? 0) > 0 ? <label><input type="radio" name="fulfillment" checked={fulfillmentType === "DELIVERY"} onChange={() => setFulfillmentType("DELIVERY")} disabled={!isAuthenticated} /> {t("توصيل إلى عنواني", "Deliver to my address")}</label> : <small>{t("التوصيل غير متاح حالياً لهذا المتجر؛ لم تكتمل رسوم ومناطق الخدمة.", "Delivery is not enabled yet; service areas and fees are not configured.")}</small>}{!isAuthenticated && catalog?.deliveryAvailable && <small>{t("التوصيل يتطلب تسجيل الدخول وإضافة عنوان محفوظ.", "Delivery requires sign-in and a saved address.")}</small>}</div>
+              {!isAuthenticated && <div className="store-guest-fields"><strong>{t("إتمام الطلب كضيف", "Guest checkout")}</strong><label>{t("الاسم بالكامل", "Full name")}<input value={guestName} onChange={(event) => setGuestName(event.target.value)} maxLength={100} autoComplete="name" required /></label><label>{t("رقم الهاتف المصري", "Egyptian mobile number")}<input value={guestPhone} onChange={(event) => setGuestPhone(event.target.value)} maxLength={20} inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" required /></label><small>{t("لن تحتاج إلى إنشاء حساب أو تفعيل البريد الإلكتروني. احتفظ برقم الطلب بعد التأكيد.", "No account or email activation is required. Keep your order number after confirmation.")}</small></div>}
               {fulfillmentType === "DELIVERY" && <label className="store-address-select">{t("عنوان التوصيل", "Delivery address")}<select value={selectedAddressId} onChange={(event) => setSelectedAddressId(event.target.value)}><option value="">{t("اختر عنواناً محفوظاً", "Choose a saved address")}</option>{addresses.map((address) => <option key={address.id} value={address.id}>{address.label || address.recipient} — {address.area}، {address.city}{address.latitude && address.longitude ? "" : t(" (بدون موقع GPS)", " (GPS missing)")}</option>)}</select>{addresses.length === 0 && <small>{t("سجّل الدخول وأضف عنواناً وموقعه من صفحة حسابي.", "Sign in and add an address with GPS location from My Account.")}</small>}<a href="/account">{t("إدارة عناويني وتحديد موقعي", "Manage addresses and set my location")}</a></label>}
               <label className="store-address-select">{t("ملاحظة للمتجر أو المندوب (اختياري)", "Note for the store or courier (optional)")}<textarea value={customerNote} onChange={(event) => setCustomerNote(event.target.value)} maxLength={1000} rows={3} /></label>
               <div className="store-pickup-note">{fulfillmentType === "DELIVERY" ? t("سيتم التحقق من موقعك ومنطقة الخدمة وحساب رسوم التوصيل على الخادم قبل تأكيد الطلب.", "Your location, service area, and delivery fee will be validated by the server before the order is confirmed.") : t("الطلب متاح للاستلام من المتجر دون رسوم توصيل.", "Pickup from the store; no delivery fee applies.")}</div>
               <button className="store-place-order" disabled={busy || mixedCurrency} onClick={checkout}>{busy ? t("جارٍ إرسال الطلب...", "Placing order...") : fulfillmentType === "DELIVERY" ? t("تأكيد طلب التوصيل", "Place delivery order") : t("تأكيد طلب الاستلام", "Place pickup order")}</button>
-              <a className="store-login-hint" href="/workspace">{t("تحتاج إلى تسجيل الدخول قبل تأكيد الطلب", "Sign in is required before checkout")}</a>
+              <a className="store-login-hint" href="/workspace">{t("لديك حساب؟ تسجيل الدخول (اختياري)", "Already have an account? Sign in (optional)")}</a>
             </>}
         </aside>
       </div>}
