@@ -122,7 +122,7 @@ export default function StorePage() {
   async function checkout() {
     if (!catalog || cart.length === 0 || mixedCurrency) return;
     if (isAuthenticated === null) { setNotice(t("تعذر التحقق من حالة الدخول. حدّث الصفحة وحاول مجدداً.", "Could not verify sign-in status. Refresh and try again.")); return; }
-    if (!isAuthenticated && (guestName.trim().length < 2 || !/^\+?20?1[0125][0-9]{8}$/.test(guestPhone.replace(/[\s()-]/g, "")))) {
+    if (!isAuthenticated && (guestName.trim().length < 2 || !/^(?:0|\+20)1[0125][0-9]{8}$/.test(guestPhone.replace(/[\s()-]/g, "")))) {
       setNotice(t("أدخل الاسم ورقم هاتف مصري صحيح لإتمام الطلب كضيف.", "Enter your name and a valid Egyptian mobile number to check out as a guest.")); return;
     }
     if (fulfillmentType === "DELIVERY" && (!selectedAddressId || !addresses.some((address) => address.id === selectedAddressId && address.latitude !== null && address.longitude !== null))) {
