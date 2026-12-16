@@ -1,6 +1,7 @@
 "use client";
 
 import "./store.css";
+import { readCityGoLocale, saveCityGoLocale } from "../lib/locale";
 
 import { useEffect, useMemo, useState } from "react";
 
@@ -30,6 +31,7 @@ function csrfCookie() {
 
 export default function StorePage() {
   const [lang, setLang] = useState<"ar" | "en">("ar");
+  useEffect(() => { setLang(readCityGoLocale() === "ar" ? "ar" : "en"); }, []);
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -185,7 +187,7 @@ export default function StorePage() {
       <header className="store-header">
         <a href="/" className="store-brand"><img src="/city-go-logo.png" alt="CITY GO" /><span>CITY GO<small>YOUR CITY. ONE APP.</small></span></a>
         <div className="store-header-actions">
-          <button className="store-lang" onClick={() => setLang(ar ? "en" : "ar")}>{ar ? "English" : "العربية"}</button>
+          <button className="store-lang" onClick={() => { const next = ar ? "en" : "ar"; setLang(next); saveCityGoLocale(next); }}>{ar ? "English" : "العربية"}</button>
           <a className="store-login" href="/workspace">{t("تسجيل الدخول", "Sign in")}</a>
           <a className="store-login" href="/track">{t("متابعة طلب", "Track order")}</a>
           <button className="store-cart-trigger" onClick={() => setShowCart(!showCart)}>{t("السلة", "Cart")} · {cart.reduce((sum, line) => sum + line.quantity, 0)}</button>
