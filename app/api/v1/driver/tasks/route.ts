@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
             currency: true, totalMinor: true, customerNote: true, createdAt: true,
             merchant: { select: { displayName: true, phone: true } },
             customer: { select: { displayName: true } },
-            address: { select: { recipient: true, phone: true, addressLine: true, area: true, city: true, instructions: true } },
+            address: { select: { recipient: true, phone: true, addressLine: true, area: true, city: true, instructions: true, latitude: true, longitude: true } },
             items: { select: { productName: true, quantity: true } },
           },
         },
@@ -53,6 +53,11 @@ export async function GET(request: NextRequest) {
           ...task.order,
           totalMinor: task.order.totalMinor.toString(),
           createdAt: task.order.createdAt.toISOString(),
+          address: task.order.address ? {
+            ...task.order.address,
+            latitude: task.order.address.latitude?.toString() ?? null,
+            longitude: task.order.address.longitude?.toString() ?? null,
+          } : null,
         },
       })),
     });
