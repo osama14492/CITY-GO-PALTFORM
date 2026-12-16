@@ -31,7 +31,7 @@ test("guest lookup normalizes valid order codes and rejects malformed input", ()
 test("guest lookup normalizes Egyptian mobile formatting without accepting invalid numbers", () => {
   assert.equal(normalizeGuestOrderPhone("010 1234-5678"), "01012345678");
   assert.equal(normalizeGuestOrderPhone("+20 (10) 1234 5678"), "+201012345678");
-  for (const value of [null, 1012345678, "0111234567", "0101234567", "010123456789", "abc"]) {
+  for (const value of [null, 1012345678, "01312345678", "0101234567", "010123456789", "abc"]) {
     assert.equal(normalizeGuestOrderPhone(value), null);
   }
 });
