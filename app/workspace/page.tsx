@@ -91,7 +91,12 @@ function money(minor: string, currency: string) {
   const value = Number(minor) / 100;
   return new Intl.NumberFormat("en", { style: "currency", currency: currency || "EGP", maximumFractionDigits: 2 }).format(value);
 }
-function orderGroup(status: string): "ACTIVE" | "COMPLETED" | "CANCELLED" {\n  if (status === "DELIVERED") return "COMPLETED";\n  if (status === "CANCELLED" || status === "REJECTED") return "CANCELLED";\n  return "ACTIVE";\n}\nfunction statusLabel(status: string) {
+function orderGroup(status: string): "ACTIVE" | "COMPLETED" | "CANCELLED" {
+  if (status === "DELIVERED") return "COMPLETED";
+  if (status === "CANCELLED" || status === "REJECTED") return "CANCELLED";
+  return "ACTIVE";
+}
+function statusLabel(status: string) {
   const labels: Record<string, string> = {
     PENDING_MERCHANT: "بانتظار قبول المتجر", ACCEPTED: "تم قبول الطلب", PREPARING: "قيد التجهيز",
     READY_FOR_PICKUP: "جاهز للاستلام", ASSIGNED: "تم تعيين مندوب", PICKED_UP: "خرج للتوصيل",
@@ -140,7 +145,9 @@ export default function WorkspacePage() {
   const [selectedDriverIds, setSelectedDriverIds] = useState<Record<string,string>>({});
   const [driverStatus, setDriverStatus] = useState("OFFLINE");
   const [health, setHealth] = useState("checking");
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);\n  const [orderFilter, setOrderFilter] = useState<"ALL" | "ACTIVE" | "COMPLETED" | "CANCELLED">("ALL");\n  const [orderSearch, setOrderSearch] = useState("");
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
+  const [orderFilter, setOrderFilter] = useState<"ALL" | "ACTIVE" | "COMPLETED" | "CANCELLED">("ALL");
+  const [orderSearch, setOrderSearch] = useState("");
 
   const loadIdentity = useCallback(async () => {
     const result = await request<{ user: User }>("/api/v1/me");
@@ -362,7 +369,16 @@ export default function WorkspacePage() {
     finally { setBusy(false); }
   }
 
-  const visibleOrders = useMemo(() => {\n    const query = orderSearch.trim().toLocaleLowerCase();\n    return orders.filter((order) => {\n      if (orderFilter !== "ALL" && orderGroup(order.status) !== orderFilter) return false;\n      if (!query) return true;\n      const searchable = [order.publicCode, order.merchant?.displayName, order.customer?.displayName, ...order.items.map((item) => item.productName)].filter(Boolean).join(" ").toLocaleLowerCase();\n      return searchable.includes(query);\n    });\n  }, [orders, orderFilter, orderSearch]);\n  const canMerchant = Boolean(user?.roles.some((r) => r === "MERCHANT_OWNER" || r === "MERCHANT_STAFF"));
+  const visibleOrders = useMemo(() => {
+    const query = orderSearch.trim().toLocaleLowerCase();
+    return orders.filter((order) => {
+      if (orderFilter !== "ALL" && orderGroup(order.status) !== orderFilter) return false;
+      if (!query) return true;
+      const searchable = [order.publicCode, order.merchant?.displayName, order.customer?.displayName, ...order.items.map((item) => item.productName)].filter(Boolean).join(" ").toLocaleLowerCase();
+      return searchable.includes(query);
+    });
+  }, [orders, orderFilter, orderSearch]);
+  const canMerchant = Boolean(user?.roles.some((r) => r === "MERCHANT_OWNER" || r === "MERCHANT_STAFF"));
   const canCourier = Boolean(user?.roles.includes("DRIVER"));
   const canCustomer = Boolean(user?.roles.includes("CUSTOMER"));
   const activeMerchant = merchants.find((merchant) => merchant.id === merchantId) ?? merchants[0];
