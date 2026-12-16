@@ -1,7 +1,7 @@
 "use client";
 
 import "./track.css";
-import { FormEvent, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 type TrackingOrder = {
   publicCode: string;
@@ -13,7 +13,7 @@ type TrackingOrder = {
   updatedAt: string;
   merchant: { displayName: string };
   items: { productName: string; quantity: number }[];
-  history: { fromStatus: string | null; toStatus: string; note: string | null; createdAt: string }[];
+  history: { fromStatus: string | null; toStatus: string; createdAt: string }[];
 };
 
 function csrfCookie() {
@@ -35,10 +35,13 @@ export default function TrackOrderPage() {
   const [order, setOrder] = useState<TrackingOrder | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const inFlight = useRef(false);
 
-  async function lookup(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true); setError(""); setOrder(null);
+  const lookupOrder = useCallback(async (silent = false) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    if (!silent) { setBusy(true); setError(""); }
     try {
       const response = await fetch("/api/v1/orders/guest-lookup", {
         method: "POST",
@@ -58,10 +61,35 @@ export default function TrackOrderPage() {
         throw new Error(messages[payload.error] || "تعذر جلب حالة الطلب حالياً.");
       }
       setOrder(payload.order as TrackingOrder);
+      setLastUpdated(new Date());
+      if (!silent) setError("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "حدث خطأ غير متوقع.");
-    } finally { setBusy(false); }
+      if (!silent) setError(cause instanceof Error ? cause.message : "حدث خطأ غير متوقع.");
+    } finally {
+      inFlight.current = false;
+      if (!silent) setBusy(false);
+    }
+  }, [code, phone]);
+
+  async function lookup(event: FormEvent) {
+    event.preventDefault();
+    setOrder(null);
+    setLastUpdated(null);
+    await lookupOrder(false);
   }
+
+  useEffect(() => {
+    if (!order) return;
+    const refresh = () => {
+      if (document.visibilityState === "visible") void lookupOrder(true);
+    };
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [order, lookupOrder]);
 
   return (
     <main className="track-page" dir="rtl">
@@ -83,17 +111,18 @@ export default function TrackOrderPage() {
       {order && (
         <section className="track-result" aria-live="polite">
           <div className="track-result-heading"><div><small>رقم الطلب</small><strong>{order.publicCode}</strong></div><span>{statusAr[order.status] || order.status}</span></div>
+          <button className="track-refresh" type="button" onClick={() => void lookupOrder(true)} disabled={busy}>تحديث الحالة الآن</button>
           <p>المتجر: <strong>{order.merchant.displayName}</strong></p>
           <p>نوع الاستلام: <strong>{order.fulfillmentType === "PICKUP" ? "استلام من المتجر" : "توصيل"}</strong></p>
           <p>الإجمالي: <strong>{new Intl.NumberFormat("ar-EG", { style: "currency", currency: order.currency, maximumFractionDigits: 2 }).format(Number(order.totalMinor) / 100)}</strong></p>
           <h2>المنتجات</h2>
           <ul>{order.items.map((item, index) => <li key={index}><span>{item.productName}</span><b>× {item.quantity}</b></li>)}</ul>
           <h2>سجل حالة الطلب</h2>
-          <ol className="track-timeline">{order.history.map((entry, index) => <li key={index}><span>{statusAr[entry.toStatus] || entry.toStatus}</span><time>{new Date(entry.createdAt).toLocaleString("ar-EG")}</time>{entry.note && <small>{entry.note}</small>}</li>)}</ol>
-          <small className="track-updated">آخر تحديث: {new Date(order.updatedAt).toLocaleString("ar-EG")}</small>
+          <ol className="track-timeline">{order.history.map((entry, index) => <li key={index}><span>{statusAr[entry.toStatus] || entry.toStatus}</span><time>{new Date(entry.createdAt).toLocaleString("ar-EG")}</time></li>)}</ol>
+          <small className="track-updated">آخر تحديث من النظام: {new Date(order.updatedAt).toLocaleString("ar-EG")}{lastUpdated && <> · تم التحقق: {lastUpdated.toLocaleTimeString("ar-EG")}</>}</small>
         </section>
       )}
-      <footer className="track-footnote">لا نعرض عنوان التوصيل أو بيانات الاتصال في صفحة المتابعة العامة.</footer>
+      <footer className="track-footnote">تتحدث الحالة تلقائياً كل 30 ثانية أثناء فتح الصفحة. لا نعرض عنوان التوصيل أو بيانات الاتصال.</footer>
     </main>
   );
 }
