@@ -160,7 +160,7 @@ export async function createOrder(
           discountMinor: priced.discountMinor, totalMinor: priced.totalMinor,
           customerNote: input.customerNote?.trim() || null,
           guestName: input.guestContact?.name.trim() ?? null,
-          guestPhone: input.guestContact?.phone.replace(/[\\s()-]/g, "") ?? null,
+          guestPhone: input.guestContact?.phone.replace(/[\s()-]/g, "") ?? null,
           items: { create: priced.items.map((item) => ({
             productId: item.productId, productName: item.productName,
             quantity: item.quantity, unitPriceMinor: item.unitPriceMinor, lineTotalMinor: item.lineTotalMinor,
