@@ -20,7 +20,7 @@ function validBootstrapSecret(candidate: string | null, expected: string | undef
   return supplied.length === configured.length && timingSafeEqual(supplied, configured);
 }
 
-/** Sends one harmless SMTP test to the configured admin address; it never touches the database. */
+/** Sends one harmless Resend test to the configured admin address; it never touches the database. */
 export async function POST(request: NextRequest) {
   const config = getAuthHttpConfig();
   if (!config) return authJson({ error: "AUTH_NOT_CONFIGURED" }, 503);
@@ -50,7 +50,20 @@ export async function POST(request: NextRequest) {
   try {
     await sendBootstrapTestEmail(email.value);
     return authJson({ ok: true, message: "TEST_EMAIL_SENT" }, 200);
-  } catch {
-    return authJson({ error: "EMAIL_DELIVERY_FAILED" }, 502);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    const safeCodes = new Set([
+      "EMAIL_DELIVERY_NOT_CONFIGURED",
+      "EMAIL_PROVIDER_UNREACHABLE",
+      "EMAIL_PROVIDER_AUTH_FAILED",
+      "EMAIL_SENDER_OR_RECIPIENT_NOT_VERIFIED",
+      "EMAIL_PROVIDER_RATE_LIMITED",
+      "EMAIL_PROVIDER_REJECTED",
+      "EMAIL_DESTINATION_INVALID",
+    ]);
+    return authJson(
+      { error: safeCodes.has(code) ? code : "EMAIL_DELIVERY_FAILED" },
+      code === "EMAIL_DELIVERY_NOT_CONFIGURED" ? 503 : 502,
+    );
   }
 }
