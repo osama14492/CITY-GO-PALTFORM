@@ -14,6 +14,7 @@ function applyLocale(locale: CityGoLocale) {
   const isRtl = locale === "ar" || locale === "ur";
   document.documentElement.lang = locale;
   document.documentElement.dir = isRtl ? "rtl" : "ltr";
+  document.body.dir = isRtl ? "rtl" : "ltr";
 }
 
 function translateTextNode(node: Text, locale: CityGoLocale) {
@@ -30,6 +31,11 @@ function translateElementAttributes(element: Element, locale: CityGoLocale) {
   if (!states) {
     states = new Map<string, AttributeState>();
     attributeStates.set(element, states);
+  }
+  const isRtl = locale === "ar" || locale === "ur";
+  if (element.hasAttribute("dir")) {
+    const nextDirection = isRtl ? "rtl" : "ltr";
+    if (element.getAttribute("dir") !== nextDirection) element.setAttribute("dir", nextDirection);
   }
   for (const name of TRANSLATABLE_ATTRIBUTES) {
     const current = element.getAttribute(name);
@@ -76,7 +82,7 @@ export default function LocaleDocumentSync() {
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: TRANSLATABLE_ATTRIBUTES,
+      attributeFilter: [...TRANSLATABLE_ATTRIBUTES, "dir"],
     });
     window.addEventListener("citygo:locale-change", sync);
     window.addEventListener("storage", sync);
