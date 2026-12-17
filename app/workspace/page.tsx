@@ -518,6 +518,8 @@ export default function WorkspacePage() {
               <a href="/admin/merchants/operations" style={{display:"inline-flex",alignItems:"center",padding:"10px 14px",borderRadius:10,background:"#e7f4f1",color:"#116a63",fontWeight:700,textDecoration:"none"}}>تشغيل المتاجر</a>
             <a href="/admin/drivers" style={{display:"inline-flex",alignItems:"center",padding:"10px 14px",borderRadius:10,background:"#e7f4f1",color:"#116a63",fontWeight:700,textDecoration:"none"}}>إدارة المندوبين</a>
               <a href="/admin/service-areas" style={{display:"inline-flex",alignItems:"center",padding:"10px 14px",borderRadius:10,background:"#e7f4f1",color:"#116a63",fontWeight:700,textDecoration:"none"}}>مناطق التوصيل</a>
+              <a href="/admin/dispatch" style={{display:"inline-flex",alignItems:"center",padding:"10px 14px",borderRadius:10,background:"#e7f4f1",color:"#116a63",fontWeight:700,textDecoration:"none"}}>توزيع الطلبات</a>
+              <a href="/admin/support-cases" style={{display:"inline-flex",alignItems:"center",padding:"10px 14px",borderRadius:10,background:"#e7f4f1",color:"#116a63",fontWeight:700,textDecoration:"none"}}>مركز الدعم</a>
               </nav>
             <div className="live-admin-metrics">
               <article><small>إجمالي الطلبات</small><b>{adminOverview.metrics.totalOrders}</b></article>
