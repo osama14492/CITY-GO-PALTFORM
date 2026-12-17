@@ -54,7 +54,7 @@ function productStatusLabel(status: string) {
 }
 
 type Merchant = { id: string; displayName: string; permissions: string[]; orderCount: number };
-type AdminOverview = { metrics: { totalOrders: number; pendingOrders: number; activeMerchants: number; availableDrivers: number }; statusCounts: { status: string; count: number }[]; recentOrders: Order[] };
+type AdminOverview = { metrics: { totalOrders: number; pendingOrders: number; activeMerchants: number; availableDrivers: number; totalCustomers: number; pendingMerchantApplications: number }; statusCounts: { status: string; count: number }[]; recentOrders: Order[] };
 type DispatchQueue = { orders: { id:string; publicCode:string; currency:string; totalMinor:string; createdAt:string; merchant:{displayName:string}; address:{area:string;city:string}|null; items:{productName:string;quantity:number}[] }[]; drivers:{id:string;displayName:string}[] };
 type Task = {
   id: string; status: string;
@@ -511,11 +511,19 @@ export default function WorkspacePage() {
         {!user.roles.includes("OPERATIONS_ADMIN") ? <div className="live-empty">حساب المالية لا يملك صلاحية لوحة العمليات. لوحة المالية والتسويات ستأتي في مسار مستقل.</div>
           : !adminOverview ? <div className="live-empty">يلزم تفعيل والتحقق من المصادقة الثنائية (MFA) لحساب الإدارة قبل عرض البيانات التشغيلية.</div>
           : <>
+            <nav aria-label="روابط الإدارة" className="live-order-toolbar" style={{display:"flex",gap:10,flexWrap:"wrap",margin:"12px 0 20px"}}>
+              <a href="/admin/customers" className="live-action-button">إدارة العملاء</a>
+              <a href="/admin/orders" className="live-action-button">متابعة كل الطلبات</a>
+              <a href="/admin/merchants" className="live-action-button">طلبات انضمام التجار</a>
+              <a href="/admin/merchants/operations" className="live-action-button">تشغيل المتاجر</a>
+            </nav>
             <div className="live-admin-metrics">
               <article><small>إجمالي الطلبات</small><b>{adminOverview.metrics.totalOrders}</b></article>
               <article><small>طلبات بانتظار المتجر</small><b>{adminOverview.metrics.pendingOrders}</b></article>
               <article><small>متاجر نشطة</small><b>{adminOverview.metrics.activeMerchants}</b></article>
               <article><small>مندوبون متاحون</small><b>{adminOverview.metrics.availableDrivers}</b></article>
+              <article><small>العملاء</small><b>{adminOverview.metrics.totalCustomers}</b></article>
+              <article><small>طلبات تجار للمراجعة</small><b>{adminOverview.metrics.pendingMerchantApplications}</b></article>
             </div>
             <div className="live-panel-heading live-admin-subhead"><div><span className="live-eyebrow">ORDER STATUS</span><h2>توزيع الطلبات حسب الحالة</h2></div></div>
             <div className="live-admin-metrics">
