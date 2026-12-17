@@ -30,7 +30,14 @@ export default function AdminBootstrapPage() {
           BOOTSTRAP_NOT_CONFIGURED: "بريد المسؤول غير مضبوط في Railway.",
           RATE_LIMITED: "تم تجاوز محاولات اختبار البريد. انتظر ساعة قبل المحاولة مجدداً.",
           TEMPORARY_UNAVAILABLE: "الخدمة غير متاحة مؤقتاً.",
-          EMAIL_DELIVERY_FAILED: "فشل إرسال البريد عبر Resend. راجع مفتاح API وعنوان المرسل الموثّق في Railway.",
+          EMAIL_DELIVERY_NOT_CONFIGURED: "إعدادات Resend غير مكتملة في Railway: راجع RESEND_API_KEY و RESEND_FROM_EMAIL.",
+          EMAIL_PROVIDER_UNREACHABLE: "تعذر الوصول إلى Resend من الخادم. تحقق من اتصال Railway ثم أعد المحاولة.",
+          EMAIL_PROVIDER_AUTH_FAILED: "رفض Resend مفتاح API. راجع المفتاح في لوحة Resend ثم حدّثه في Railway.",
+          EMAIL_SENDER_OR_RECIPIENT_NOT_VERIFIED: "Resend رفض عنوان المرسل أو المستلم. تحقق من توثيق النطاق وعنوان المرسل.",
+          EMAIL_PROVIDER_RATE_LIMITED: "Resend فرض حدّاً مؤقتاً على الإرسال. انتظر قبل إعادة المحاولة.",
+          EMAIL_PROVIDER_REJECTED: "Resend رفض الرسالة. راجع إعدادات المرسل وسياسة الحساب.",
+          EMAIL_DESTINATION_INVALID: "عنوان بريد المسؤول غير صالح.",
+          EMAIL_DELIVERY_FAILED: "فشل إرسال البريد لسبب غير محدد. راجع سجلات الخدمة دون مشاركة أي مفاتيح.",
         };
         throw new Error(messages[code] ?? "تعذر اختبار البريد. رمز الخطأ: " + code);
       }
