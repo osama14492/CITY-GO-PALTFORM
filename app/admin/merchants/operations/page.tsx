@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Merchant = {
   id: string; legalName: string; displayName: string; slug: string; phone: string | null;
-  status: "ACTIVE" | "PAUSED"; updatedAt: string;
+  status: "ACTIVE" | "PAUSED"; updatedAt: string; owner: { displayName: string; email: string | null; phone: string | null } | null; serviceAreas: { id: string; name: string; city: string; isActive: boolean }[]; productCount: number; orderCount: number;
 };
 
 function csrfToken() {
@@ -70,7 +70,7 @@ export default function MerchantOperationsPage() {
             <div><h2 style={{ margin: "0 0 6px" }}>{merchant.displayName}</h2><small>{merchant.legalName}</small></div>
             <strong style={{ color: merchant.status === "ACTIVE" ? "#147f78" : "#a35a18" }}>{merchant.status === "ACTIVE" ? "نشط" : "متوقف مؤقتاً"}</strong>
           </div>
-          <p>الهاتف: {merchant.phone || "غير مضاف"}</p>
+          <p>الهاتف: {merchant.phone || "غير مضاف"}</p><p>المالك: {merchant.owner?.displayName || "غير محدد"} · {merchant.owner?.email || merchant.owner?.phone || "لا توجد وسيلة تواصل"}</p><p>المنتجات: {merchant.productCount} · الطلبات: {merchant.orderCount}</p><p>مناطق الخدمة: {merchant.serviceAreas.length ? merchant.serviceAreas.map((area) => area.name + "، " + area.city + (area.isActive ? "" : " (غير مفعلة)")).join(" · ") : "لم تحدد بعد"}</p>
           <small style={{ color: "#718086" }}>آخر تحديث: {new Date(merchant.updatedAt).toLocaleString("ar-EG")}</small>
           <div style={{ marginTop: 14 }}><button disabled={working === merchant.id} onClick={() => void changeStatus(merchant)} style={{ ...button, background: merchant.status === "ACTIVE" ? "#fff0ef" : "#e9f7ef", color: merchant.status === "ACTIVE" ? "#a32d2d" : "#147f78" }}>{working === merchant.id ? "جارٍ التنفيذ..." : merchant.status === "ACTIVE" ? "إيقاف المتجر مؤقتاً" : "إعادة تفعيل المتجر"}</button></div>
         </article>)}</div>}
