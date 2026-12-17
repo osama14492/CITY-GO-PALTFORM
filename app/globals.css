@@ -52,3 +52,11 @@
 .live-support-search:focus{border-color:#19bdaa;box-shadow:0 0 0 3px #19bdaa20}
 .live-support-count{font-size:10px;color:#718287;white-space:nowrap}
 @media(max-width:700px){.live-support-search{width:100%;max-width:none;min-width:0}.live-order-actions{flex-wrap:wrap}}
+
+
+/* Global locale control: available on every route and persisted across navigation. */
+.citygo-global-language{position:fixed;z-index:1000;inset-inline-end:18px;bottom:18px;display:flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid #d9e8e2;border-radius:999px;background:#fff;color:#102e36;box-shadow:0 8px 28px #102e3620;font:800 12px 'Cairo','DM Sans',sans-serif}
+.citygo-global-language span{font-size:15px;color:#159e90}
+.citygo-global-language select{max-width:125px;border:0;outline:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.citygo-global-language:focus-within{outline:2px solid #19bdaa;outline-offset:2px}
+@media(max-width:620px){.citygo-global-language{inset-inline-end:12px;bottom:12px;padding:7px 9px}.citygo-global-language select{max-width:105px}}

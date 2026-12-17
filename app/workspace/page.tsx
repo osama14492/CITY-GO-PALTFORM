@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import { readCityGoLocale, type CityGoLocale } from "../lib/locale";
 
 type User = {
   id: string; displayName: string; email: string | null; phone: string | null;
@@ -122,6 +123,8 @@ function friendlyError(code: string) {
 
 export default function WorkspacePage() {
   const [user, setUser] = useState<User | null>(null);
+  const [locale, setLocale] = useState<CityGoLocale>("ar");
+  useEffect(() => { const sync = () => setLocale(readCityGoLocale()); sync(); window.addEventListener("citygo:locale-change", sync); window.addEventListener("storage", sync); return () => { window.removeEventListener("citygo:locale-change", sync); window.removeEventListener("storage", sync); }; }, []);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -426,7 +429,7 @@ export default function WorkspacePage() {
     ...(user?.roles.includes("OPERATIONS_ADMIN") || user?.roles.includes("FINANCE_ADMIN") ? [{ id: "admin" as const, label: "الإدارة" }] : []),
   ], [canCustomer, canMerchant, canCourier, user]);
 
-  if (loading) return <main className="live-workspace" dir="rtl"><div className="live-loading">جاري التحقق من اتصال CITY GO...</div></main>;
+  if (loading) return <main className="live-workspace" dir={locale === "ar" || locale === "ur" ? "rtl" : "ltr"}><div className="live-loading">جاري التحقق من اتصال CITY GO...</div></main>;
 
   if (!user) return (
     <main className="live-workspace" dir="rtl">
