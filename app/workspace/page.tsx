@@ -512,10 +512,10 @@ export default function WorkspacePage() {
           : !adminOverview ? <div className="live-empty">يلزم تفعيل والتحقق من المصادقة الثنائية (MFA) لحساب الإدارة قبل عرض البيانات التشغيلية.</div>
           : <>
             <nav aria-label="روابط الإدارة" className="live-order-toolbar" style={{display:"flex",gap:10,flexWrap:"wrap",margin:"12px 0 20px"}}>
-              <a href="/admin/customers" className="live-action-button">إدارة العملاء</a>
-              <a href="/admin/orders" className="live-action-button">متابعة كل الطلبات</a>
-              <a href="/admin/merchants" className="live-action-button">طلبات انضمام التجار</a>
-              <a href="/admin/merchants/operations" className="live-action-button">تشغيل المتاجر</a>
+              <a href="/admin/customers" style={{display:"inline-flex",alignItems:"center",padding:"10px 14px",borderRadius:10,background:"#e7f4f1",color:"#116a63",fontWeight:700,textDecoration:"none"}}>إدارة العملاء</a>
+              <a href="/admin/orders" style={{display:"inline-flex",alignItems:"center",padding:"10px 14px",borderRadius:10,background:"#e7f4f1",color:"#116a63",fontWeight:700,textDecoration:"none"}}>متابعة كل الطلبات</a>
+              <a href="/admin/merchants" style={{display:"inline-flex",alignItems:"center",padding:"10px 14px",borderRadius:10,background:"#e7f4f1",color:"#116a63",fontWeight:700,textDecoration:"none"}}>طلبات انضمام التجار</a>
+              <a href="/admin/merchants/operations" style={{display:"inline-flex",alignItems:"center",padding:"10px 14px",borderRadius:10,background:"#e7f4f1",color:"#116a63",fontWeight:700,textDecoration:"none"}}>تشغيل المتاجر</a>
             </nav>
             <div className="live-admin-metrics">
               <article><small>إجمالي الطلبات</small><b>{adminOverview.metrics.totalOrders}</b></article>
