@@ -1,8 +1,6 @@
 import type { CityGoLocale } from "./locale";
 
 const UI: Record<string, Partial<Record<CityGoLocale, string>>> = {
-  "حسابي وعناويني": {en:"My account and addresses",fr:"Mon compte et mes adresses",de:"Mein Konto und meine Adressen",ru:"Мой аккаунт и адреса",es:"Mi cuenta y mis direcciones",tr:"Hesabım ve adreslerim",zh:"我的账户和地址",hi:"मेरा खाता और पते",ur:"میرا اکاؤنٹ اور پتے"},
-  "العودة لمساحة التشغيل": {en:"Back to workspace",fr:"Retour à l’espace de travail",de:"Zurück zum Arbeitsbereich",ru:"Вернуться в рабочую область",es:"Volver al espacio de trabajo",tr:"Çalışma alanına dön",zh:"返回工作区",hi:"वर्कस्पेस पर वापस जाएँ",ur:"ورک اسپیس پر واپس جائیں"},
   "البيانات الشخصية": {en:"Personal information",fr:"Informations personnelles",de:"Persönliche Daten",ru:"Личные данные",es:"Datos personales",tr:"Kişisel bilgiler",zh:"个人信息",hi:"व्यक्तिगत जानकारी",ur:"ذاتی معلومات"},
   "الاسم المعروض": {en:"Display name",fr:"Nom affiché",de:"Anzeigename",ru:"Отображаемое имя",es:"Nombre visible",tr:"Görünen ad",zh:"显示名称",hi:"प्रदर्शित नाम",ur:"ظاہر ہونے والا نام"},
   "حفظ بيانات الحساب": {en:"Save account details",fr:"Enregistrer le compte",de:"Kontodaten speichern",ru:"Сохранить данные аккаунта",es:"Guardar datos de la cuenta",tr:"Hesap bilgilerini kaydet",zh:"保存账户信息",hi:"खाता विवरण सहेजें",ur:"اکاؤنٹ کی تفصیلات محفوظ کریں"},
@@ -28,10 +26,6 @@ const UI: Record<string, Partial<Record<CityGoLocale, string>>> = {
   "هل تريد حذف هذا العنوان؟": {en:"Do you want to delete this address?",fr:"Voulez-vous supprimer cette adresse ?",de:"Möchtest du diese Adresse löschen?",ru:"Удалить этот адрес?",es:"¿Quieres eliminar esta dirección?",tr:"Bu adresi silmek istiyor musunuz?",zh:"确定删除此地址吗？",hi:"क्या आप यह पता हटाना चाहते हैं?",ur:"کیا آپ یہ پتہ حذف کرنا چاہتے ہیں؟"},
   "لا يمكن حذف عنوان مرتبط بطلب سابق.": {en:"An address linked to a previous order cannot be deleted.",fr:"Une adresse liée à une ancienne commande ne peut pas être supprimée.",de:"Eine Adresse mit einer früheren Bestellung kann nicht gelöscht werden.",ru:"Нельзя удалить адрес, связанный с предыдущим заказом.",es:"No se puede eliminar una dirección vinculada a un pedido anterior.",tr:"Önceki siparişe bağlı adres silinemez.",zh:"无法删除与历史订单关联的地址。",hi:"पिछले ऑर्डर से जुड़ा पता हटाया नहीं जा सकता।",ur:"پچھلے آرڈر سے منسلک پتہ حذف نہیں کیا جا سکتا۔"},
   "تعذر حذف العنوان.": {en:"Could not delete the address.",fr:"Impossible de supprimer l’adresse.",de:"Adresse konnte nicht gelöscht werden.",ru:"Не удалось удалить адрес.",es:"No se pudo eliminar la dirección.",tr:"Adres silinemedi.",zh:"无法删除地址。",hi:"पता हटाया नहीं जा सका।",ur:"پتہ حذف نہیں ہو سکا۔"},
-  "CUSTOMER PROFILE": {en:"CUSTOMER PROFILE",fr:"PROFIL CLIENT",de:"KUNDENPROFIL",ru:"ПРОФИЛЬ КЛИЕНТА",es:"PERFIL DEL CLIENTE",tr:"MÜŞTERİ PROFİLİ",zh:"客户资料",hi:"ग्राहक प्रोफ़ाइल",ur:"کسٹمر پروفائل"},
-  "مساحة التشغيل": {en:"Workspace",fr:"Espace de travail",de:"Arbeitsbereich",ru:"Рабочая область",es:"Espacio de trabajo",tr:"Çalışma alanı",zh:"工作区",hi:"वर्कस्पेस",ur:"ورک اسپیس"},
-  "طلباتي": {en:"My orders",fr:"Mes commandes",de:"Meine Bestellungen",ru:"Мои заказы",es:"Mis pedidos",tr:"Siparişlerim",zh:"我的订单",hi:"मेरे ऑर्डर",ur:"میرے آرڈرز"},
-  "الطلبات": {en:"Orders",fr:"Commandes",de:"Bestellungen",ru:"Заказы",es:"Pedidos",tr:"Siparişler",zh:"订单",hi:"ऑर्डर",ur:"آرڈرز"},
   "المنتجات": {en:"Products",fr:"Produits",de:"Produkte",ru:"Товары",es:"Productos",tr:"Ürünler",zh:"商品",hi:"उत्पाद",ur:"مصنوعات"},
   "لوحة الإدارة": {en:"Admin dashboard",fr:"Tableau d’administration",de:"Admin-Dashboard",ru:"Панель администратора",es:"Panel de administración",tr:"Yönetim paneli",zh:"管理面板",hi:"व्यवस्थापक डैशबोर्ड",ur:"ایڈمن ڈیش بورڈ"},
   "مركز الدعم": {en:"Support center",fr:"Centre d’assistance",de:"Support-Center",ru:"Центр поддержки",es:"Centro de soporte",tr:"Destek merkezi",zh:"支持中心",hi:"सहायता केंद्र",ur:"سپورٹ سینٹر"},
@@ -41,7 +35,6 @@ const UI: Record<string, Partial<Record<CityGoLocale, string>>> = {
   "كلمة المرور": {en:"Password",fr:"Mot de passe",de:"Passwort",ru:"Пароль",es:"Contraseña",tr:"Şifre",zh:"密码",hi:"पासवर्ड",ur:"پاس ورڈ"},
   "جارٍ التحميل...": {en:"Loading...",fr:"Chargement...",de:"Wird geladen...",ru:"Загрузка...",es:"Cargando...",tr:"Yükleniyor...",zh:"加载中...",hi:"लोड हो रहा है...",ur:"لوڈ ہو رہا ہے..."},
   "إعادة المحاولة": {en:"Try again",fr:"Réessayer",de:"Erneut versuchen",ru:"Повторить",es:"Volver a intentar",tr:"Tekrar dene",zh:"重试",hi:"फिर से प्रयास करें",ur:"دوبارہ کوشش کریں"},
-  "لا توجد نتائج": {en:"No results",fr:"Aucun résultat",de:"Keine Ergebnisse",ru:"Нет результатов",es:"Sin resultados",tr:"Sonuç yok",zh:"没有结果",hi:"कोई परिणाम नहीं",ur:"کوئی نتیجہ نہیں"},
   "بحث": {en:"Search",fr:"Rechercher",de:"Suchen",ru:"Поиск",es:"Buscar",tr:"Ara",zh:"搜索",hi:"खोजें",ur:"تلاش"},
   "الحالة": {en:"Status",fr:"Statut",de:"Status",ru:"Статус",es:"Estado",tr:"Durum",zh:"状态",hi:"स्थिति",ur:"حالت"},
   "حفظ": {en:"Save",fr:"Enregistrer",de:"Speichern",ru:"Сохранить",es:"Guardar",tr:"Kaydet",zh:"保存",hi:"सहेजें",ur:"محفوظ کریں"},
