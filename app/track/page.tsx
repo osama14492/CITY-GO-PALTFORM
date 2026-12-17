@@ -1,7 +1,7 @@
 "use client";
 
 import "./track.css";
-import { CITY_GO_LOCALES, readCityGoLocale, saveCityGoLocale, type CityGoLocale } from "../lib/locale";
+import { CITY_GO_LOCALES, readCityGoLocale, saveCityGoLocale, translateCityGoText, type CityGoLocale } from "../lib/locale";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 type TrackingOrder = {
@@ -33,9 +33,9 @@ const statusAr: Record<string, string> = {
 export default function TrackOrderPage() {
   const [lang, setLang] = useState<CityGoLocale>("ar");
   const ar = lang === "ar";
-  const t = (arabic: string, english: string) => ar ? arabic : english;
+  const t = (arabic: string, english: string) => ar ? arabic : translateCityGoText(english, lang);
   const statusEn: Record<string, string> = { PENDING_MERCHANT: "Waiting for store", ACCEPTED: "Accepted", PREPARING: "Being prepared", READY_FOR_PICKUP: "Ready for pickup", ASSIGNED: "Courier assigned", PICKED_UP: "On the way", DELIVERED: "Delivered", CANCELLED: "Cancelled", REJECTED: "Rejected" };
-  const statusText = (status: string) => (ar ? statusAr[status] : statusEn[status]) || status;
+  const statusText = (status: string) => ar ? (statusAr[status] || status) : translateCityGoText(statusEn[status] || status, lang);
   const [code, setCode] = useState("");
   const [phone, setPhone] = useState("");
   const [order, setOrder] = useState<TrackingOrder | null>(null);
@@ -81,7 +81,7 @@ export default function TrackOrderPage() {
       if (!silent) setBusy(false);
       else setRefreshing(false);
     }
-  }, [code, phone, ar]);
+  }, [code, phone, lang]);
 
   async function lookup(event: FormEvent) {
     event.preventDefault();

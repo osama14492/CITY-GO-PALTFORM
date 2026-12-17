@@ -1,7 +1,7 @@
 "use client";
 
 import "./store.css";
-import { CITY_GO_LOCALES, readCityGoLocale, saveCityGoLocale, type CityGoLocale } from "../lib/locale";
+import { CITY_GO_LOCALES, readCityGoLocale, saveCityGoLocale, translateCityGoText, type CityGoLocale } from "../lib/locale";
 
 import { useEffect, useMemo, useState } from "react";
 
@@ -51,7 +51,7 @@ export default function StorePage() {
   const [customerNote, setCustomerNote] = useState("");
   const [orderTotal, setOrderTotal] = useState("");
   const ar = lang === "ar";
-  const t = (a: string, e: string) => ar ? a : e;
+  const t = (a: string, e: string) => lang === "ar" ? a : translateCityGoText(e, lang);
 
   useEffect(() => {
     let alive = true;
@@ -183,7 +183,7 @@ export default function StorePage() {
   }
 
   return (
-    <main className="storefront" dir={ar ? "rtl" : "ltr"}>
+    <main className="storefront" dir={ar || lang === "ur" ? "rtl" : "ltr"}>
       <header className="store-header">
         <a href="/" className="store-brand"><img src="/city-go-logo.png" alt="CITY GO" /><span>CITY GO<small>YOUR CITY. ONE APP.</small></span></a>
         <div className="store-header-actions">
