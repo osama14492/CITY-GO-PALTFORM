@@ -33,7 +33,7 @@ const statusAr: Record<string, string> = {
 export default function TrackOrderPage() {
   const [lang, setLang] = useState<CityGoLocale>("ar");
   const ar = lang === "ar";
-  const t = (_arabic: string, english: string) => translateCityGoText(english, lang);
+  const t = (arabic: string, english: string) => ar ? arabic : translateCityGoText(english, lang);
   const statusEn: Record<string, string> = { PENDING_MERCHANT: "Waiting for store", ACCEPTED: "Accepted", PREPARING: "Being prepared", READY_FOR_PICKUP: "Ready for pickup", ASSIGNED: "Courier assigned", PICKED_UP: "On the way", DELIVERED: "Delivered", CANCELLED: "Cancelled", REJECTED: "Rejected" };
   const statusText = (status: string) => ar ? (statusAr[status] || status) : translateCityGoText(statusEn[status] || status, lang);
   const [code, setCode] = useState("");
