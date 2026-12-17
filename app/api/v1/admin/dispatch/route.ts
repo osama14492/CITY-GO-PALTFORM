@@ -5,7 +5,6 @@ import { hasPermission } from "../../../../../backend/auth/authorization";
 import { authJson, getAuthHttpConfig, hasTrustedOrigin } from "../../../../../backend/auth/http-boundary";
 import { readUniqueCookie } from "../../../../../backend/auth/request-actor";
 import { verifyCsrfToken } from "../../../../../backend/auth/cookie-security";
-import { hasTrustedOrigin } from "../../../../../backend/auth/http-boundary";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
